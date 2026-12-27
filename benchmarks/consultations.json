@@ -1,0 +1,42 @@
+[
+ {
+  "name": "te-fever",
+  "language": "te",
+  "text": "Doctor: రండి, కూర్చోండి. ఏమైంది అమ్మా?\nPatient: డాక్టర్ గారు, మూడు రోజుల నుండి జ్వరం వస్తోంది. ఒళ్ళు నొప్పులు కూడా ఉన్నాయి.\nDoctor: దగ్గు, జలుబు ఉందా?\nPatient: దగ్గు ఉంది, జలుబు లేదు.\nDoctor: BP, sugar ఏమైనా ఉన్నాయా?\nPatient: నాకు sugar ఉంది. Metformin వేసుకుంటున్నాను.\nDoctor: ఏ మందు కైనా allergy ఉందా?\nPatient: Penicillin పడదు నాకు, దద్దుర్లు వస్తాయి.\nDoctor: సరే. Temperature 101 ఉంది. Throat కొంచెం red గా ఉంది. Viral fever లా ఉంది.\nDoctor: Dolo 650 రోజుకి మూడు సార్లు, భోజనం తర్వాత, మూడు రోజులు వేసుకోండి. Cetirizine రాత్రి ఒకటి, ఐదు రోజులు.\nDoctor: CBC, dengue test చేయించండి. నీళ్ళు ఎక్కువ తాగండి. మూడు రోజుల తర్వాత report తో రండి."
+ },
+ {
+  "name": "hi-bp",
+  "language": "hi",
+  "text": "Doctor: आइए, बैठिए। क्या तकलीफ है?\nPatient: डॉक्टर साहब, दो हफ्ते से सिर में दर्द रहता है, और चक्कर भी आते हैं।\nDoctor: सीने में दर्द या सांस फूलना?\nPatient: नहीं, सीने में दर्द नहीं है।\nDoctor: पहले से कोई दवाई चल रही है?\nPatient: हां, Amlodipine 5 चल रही थी, पर एक महीने से बंद कर दी।\nDoctor: बंद क्यों कर दी? BP देखते हैं. एक सौ साठ बाई सौ है। काफी ज्यादा है।\nPatient: मेरे पिताजी को भी heart attack आया था।\nDoctor: देखिए, hypertension है, control में नहीं है। Telmisartan 40 mg सुबह खाली पेट, रोज। Amlodipine 5 mg रात को खाने के बाद, रोज। दोनों एक महीने तक।\nDoctor: ECG, creatinine और lipid profile करवा लीजिए। नमक कम कीजिए। दो हफ्ते बाद दिखाइए।"
+ },
+ {
+  "name": "en-knee",
+  "language": "en",
+  "text": "Doctor: Good morning, please sit. What is troubling you?\nPatient: Doctor, my right knee is paining since two weeks, mostly while climbing the stairs.\nDoctor: Any fall or injury? Any swelling?\nPatient: No, I did not fall. Little swelling is there in the evening.\nDoctor: Any acidity, ulcer, kidney problem?\nPatient: I had a stomach ulcer last year.\nDoctor: Okay. Let me see the knee. There is some crepitus, no warmth. This looks like early osteoarthritis.\nPatient: Should I take Combiflam? My neighbour gave me.\nDoctor: No no, no Combiflam for you, because of the ulcer. Take paracetamol six fifty, twice a day after food, for one week.\nDoctor: Also apply Volini gel at night. Get an X-ray of the right knee, standing. Avoid squatting and come back after one week with the X-ray."
+ },
+ {
+  "name": "ta-gastric",
+  "language": "ta",
+  "text": "Doctor: வாங்க, உட்காருங்க. என்ன பிரச்சனை?\nPatient: டாக்டர், ஒரு வாரமா வயிறு எரிச்சல். சாப்பிட்ட பிறகு அதிகமா இருக்கு.\nDoctor: வாந்தி இருக்கா? மலத்தில் ரத்தம்?\nPatient: வாந்தி இல்லை. ரத்தமும் இல்லை.\nDoctor: வேற ஏதாவது மாத்திரை சாப்பிடுறீங்களா?\nPatient: BP-க்கு Amlong 5 தினமும் காலையில் சாப்பிடுறேன்.\nDoctor: சரி. Gastritis மாதிரி இருக்கு. Pantoprazole 40 காலையில் வெறும் வயிற்றில், பத்து நாள். Gelusil syrup சாப்பிட்ட பிறகு 10 ml, மூணு வேளை, ஐந்து நாள்.\nDoctor: BP மாத்திரையை அப்படியே தொடருங்க. காரம், காபி குறைங்க. சரியாகலைன்னா பத்து நாள் கழிச்சு வாங்க."
+ },
+ {
+  "name": "hi-child",
+  "language": "hi",
+  "text": "Doctor: आइए, बच्चे को क्या हुआ?\nPatient: डॉक्टर साहब, मेरा बेटा चार साल का है, कल रात से बुखार है और दो बार उल्टी हुई।\nDoctor: वजन कितना है?\nPatient: पंद्रह किलो।\nDoctor: दस्त, खांसी?\nPatient: दस्त नहीं है, हल्की खांसी है।\nDoctor: Temperature एक सौ दो है। गला ठीक है, chest clear है। Viral लग रहा है।\nDoctor: Calpol syrup two fifty, पांच ml, हर छह घंटे पे, सिर्फ बुखार होने पर। Ondem syrup, चार ml, दिन में दो बार, दो दिन।\nDoctor: ORS पिलाते रहिए। अगर सुस्त हो जाए या पेशाब कम हो तो तुरंत लेकर आना, नहीं तो दो दिन बाद दिखाना।"
+ },
+ {
+  "name": "te-followup",
+  "language": "te",
+  "text": "Doctor: ఎలా ఉన్నారు ఇప్పుడు? BP మందులు వేసుకుంటున్నారా?\nPatient: వేసుకుంటున్నాను డాక్టర్. కానీ కాళ్ళు వాస్తున్నాయి, రెండు వారాల నుండి.\nDoctor: ఏ మందు వేసుకుంటున్నారు?\nPatient: Amlodipine 10.\nDoctor: దాని వల్ల కావచ్చు. BP 130 by 80 ఉంది, బాగానే ఉంది. కాళ్ళ వాపు ఉంది, రెండు వైపులా.\nDoctor: Amlodipine ఆపేయండి. దాని బదులు Telma 40 రోజూ ఉదయం ఒకటి, నెల రోజులు.\nPatient: Sugar మందు కూడా వేసుకోవాలా?\nDoctor: Metformin 500 అలాగే కొనసాగించండి, రోజుకి రెండు సార్లు భోజనం తర్వాత, నెల రోజులు. Creatinine, urine test చేయించండి. నెల తర్వాత రండి."
+ },
+ {
+  "name": "hi-allergy-trap",
+  "language": "hi",
+  "text": "Doctor: बोलिए, क्या परेशानी है?\nPatient: गले में बहुत दर्द है, पांच दिन से, निगलने में तकलीफ होती है।\nDoctor: बुखार?\nPatient: हां, रात को आता है। और डॉक्टर साहब, मुझे penicillin से allergy है, एक बार injection के बाद सांस रुक गई थी।\nDoctor: अच्छा। टॉन्सिल पे सफेद दाग हैं, bacterial tonsillitis है।\nDoctor: Augmentin 625, सुबह शाम, खाने के बाद, पांच दिन। Zerodol P, दिन में दो बार, तीन दिन। गरम पानी से गरारे करो।\nPatient: कब आना है?\nDoctor: पांच दिन बाद।"
+ },
+ {
+  "name": "en-dictation",
+  "language": "en",
+  "text": "Doctor: Forty five year old male, known diabetic for eight years, came with burning micturition for four days, no fever, no flank pain. On Glycomet GP one, twice daily. No drug allergy. BP one thirty by eighty four, pulse eighty two, random sugar two hundred and forty. Abdomen soft, no tenderness. Impression, lower urinary tract infection with uncontrolled diabetes.\nDoctor: Tablet nitrofurantoin hundred milligram, twice daily after food for five days. Continue Glycomet GP one twice daily before food for one month. Urine routine and culture, HbA1c, serum creatinine. Drink three litres of water. Review after five days with reports."
+ }
+]

@@ -1,0 +1,30 @@
+[
+ {
+  "name": "one-no-many-questions",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since yesterday",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No fever, cough, vomiting",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

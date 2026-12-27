@@ -1,0 +1,59 @@
+"""Runtime configuration. Secrets come from the environment only."""
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SAMPLE_RATE = 16_000
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+    app_secret: str = ""
+    database_url: str = "sqlite:///./parcha.db"
+    audio_retention_hours: int = 24
+
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
+    openrouter_api_key: str = ""
+
+    # provider:model, tried in order. The second look uses a different maker's model on purpose.
+    extract_route: str = (
+        "gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite,groq:qwen/qwen3.8-27b,"
+        "groq:openai/gpt-oss-120b,gemini:gemini-3-flash-preview,gemini:gemini-3.6-flash"
+    )
+    audit_route: str = (
+        "groq:qwen/qwen3.8-27b,gemini:gemini-3.1-flash-lite,gemini:gemini-3-flash-preview,gemini:gemini-3.5-flash-lite"
+    )
+    # Is somebody asking for privacy? Not the model that writes first, so the two do not use up one allowance.
+    guard_route: str = "gemini:gemini-3.1-flash-lite,gemini:gemma-4-26b-a4b-it,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite"
+    llm_daily_call_budget: int = 5000
+    llm_timeout_s: float = 30.0
+
+    live_model: str = "gemini-transcribe-live-1"
+    listen_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash-lite"  # hear a few unclear seconds; the first hears Telugu better
+    transcribe_models: str = "gemini-transcribe-1,gemini-3.5-transcribe"
+    whisper_model: str = "whisper-large-v3"  # Groq, last resort: no speaker separation
+
+    max_visit_seconds: int = 30 * 60
+    max_upload_bytes: int = 40 * 1024 * 1024
+    max_text_chars: int = 30_000
+    grant_ttl_seconds: int = 45 * 60
+    max_visits_per_day: int = 200
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    def validate_for_startup(self) -> None:
+        if self.is_production and len(self.app_secret) < 32:
+            raise RuntimeError("APP_SECRET must be at least 32 characters in production")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    if not s.app_secret and not s.is_production:
+        s.app_secret = "development-only-secret-do-not-deploy-000000"
+    return s

@@ -1,0 +1,1 @@
+{ "name": "Parcha", "short_name": "Parcha", "start_url": "/", "display": "standalone", "background_color": "#e6e9ef", "theme_color": "#1b2a5c", "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

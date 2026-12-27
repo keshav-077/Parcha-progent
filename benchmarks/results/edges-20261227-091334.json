@@ -1,0 +1,72 @@
+[
+ {
+  "name": "ambiguous-yes",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest pain",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Breathlessness",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "ECG",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "“Yes.”: to which question? Is there chest pain or is there breathlessness?",
+   "The patient confirmed 'Yes' to the doctor's question about chest pain OR breathlessness, but did not specify which one, so listing both as facts is not accurate.",
+   "The patient confirmed 'Yes' to the doctor's question about chest pain OR breathlessness, but did not specify which one, so listing both as facts is not accurate.",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-yes-to-both",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning micturition × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Increased frequency of urination × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

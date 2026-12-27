@@ -1,0 +1,126 @@
+[
+ {
+  "name": "new-next-hindi",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Paracetamol",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "teen din",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Teen din baad dikhana.",
+    "lines": [
+     1
+    ]
+   },
+   "language": "hi"
+  },
+  "told": [
+   "Another patient seems to start at “Agla patient. Aao, baitho. Haan bolo.”. Only the first part is written here",
+   "The doctor did not specify the exact timing '1-0-1', only 'do baar'.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Agla patient. Aao, baitho. Haan bolo.",
+   "Doctor sahab, ghutne mein bahut dard hai, chalne mein dikkat.",
+   "Zerodol P subah shaam khane ke baad, paanch din. X-ray karwa lo."
+  ],
+  "worries": []
+ },
+ {
+  "name": "new-same-returns",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Itching on hands × 1 week",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m2",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "form": "tablet",
+     "strength": "650 mg",
+     "dose": "1 tablet",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Take Dolo 650 twice a day after food for three days.",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m3",
+     "name": "Betnovate",
+     "generic": "Betamethasone",
+     "form": "cream",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "7 days",
+     "heard": "Apply Betnovate cream at night for seven days.",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-unclear-report-te",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Leg swelling × 1 week",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r2",
+     "text": "Creatinine 4.2",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "“Creatinine 4.2”: whose is this? It was not clear",
+   "No diagnosis was said",
+   "The doctor asked about urine output ('మూత్రం సరిగ్గా వస్తుందా?'), but this is not recorded in the draft."
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

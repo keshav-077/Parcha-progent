@@ -1,0 +1,586 @@
+[
+ {
+  "name": "new-next-hindi",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Paracetamol",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "3 days",
+     "heard": "Paracetamol 650",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Teen din baad dikhana",
+    "date": "2026-12-30",
+    "lines": [
+     1
+    ]
+   },
+   "language": "hi"
+  },
+  "told": [
+   "Another patient seems to start at “Agla patient. Aao, baitho. Haan bolo.”. Only the first part is written here",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Agla patient. Aao, baitho. Haan bolo.",
+   "Doctor sahab, ghutne mein bahut dard hai, chalne mein dikkat.",
+   "Zerodol P subah shaam khane ke baad, paanch din. X-ray karwa lo."
+  ],
+  "worries": []
+ },
+ {
+  "name": "new-next-no-phrase",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Candid",
+     "generic": "Clotrimazole",
+     "form": "cream",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "2 weeks",
+     "heard": "Candid cream",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Come if it does not settle.",
+    "lines": [
+     2
+    ]
+   }
+  },
+  "told": [
+   "Another patient seems to start at “Good morning doctor. My son has ear pain since last night, he is crying.”. Only the first part is written here",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Good morning doctor. My son has ear pain since last night, he is crying.",
+   "Let me see. Ear drum is red. Give Mox 250 three times a day for five days."
+  ],
+  "worries": []
+ },
+ {
+  "name": "new-same-returns",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Itching on hands × 1 week",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m2",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "form": "tablet",
+     "strength": "650 mg",
+     "dose": "1 tablet",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m3",
+     "name": "Betnovate",
+     "generic": "Betamethasone",
+     "form": "cream",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "7 days",
+     "heard": "Betnovate cream",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-unclear-report-te",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Leg swelling × 1 week",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r2",
+     "text": "Creatinine 4.2",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "“Creatinine 4.2”: whose is this? It was not clear",
+   "No diagnosis was said",
+   "Patient reported urine output is normal, but this is not recorded in the draft."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-own-ecg",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest heaviness since yesterday",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r2",
+     "text": "ECG normal",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "r3",
+     "text": "Troponin negative",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d4",
+     "text": "Acidity (provisional)",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m5",
+     "name": "Pantop",
+     "generic": "Pantoprazole",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "before",
+     "duration": "10 days",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "The frequency 'once a day, in the morning' was not specified; the doctor only said 'before breakfast'.",
+   "Allergies were not discussed"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-question-hindi",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Joint stiffness in the morning × 2 months, Morning stiffness",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Finger swelling",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "No diagnosis was said",
+   "The doctor asked about BP, but it is not recorded in the draft."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-perhaps-weight-loss",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Cough × 1 month",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Possible weight loss",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-only-if-antibiotic",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "form": "tablet",
+     "strength": "650 mg",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "2 days",
+     "heard": "Dolo 650",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Azithral",
+     "generic": "Azithromycin",
+     "strength": "500 mg",
+     "frequency": "OD",
+     "duration": "3 days",
+     "note": "Start only If the fever is still there after two days",
+     "heard": "Azithral 500",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-dose-said-twice",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Telma",
+     "generic": "Telmisartan",
+     "strength": "20 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "duration": "1 month",
+     "action": "change",
+     "heard": "Telma 20 in the morning",
+     "lines": [
+      1,
+      3
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v2",
+     "text": "Salt less",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "The doctor prescribed Telma 40 in line 1, but it is missing from the draft.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-that-white-tablet",
+  "wrong": [],
+  "page": {
+   "history": [
+    {
+     "id": "h1",
+     "text": "Taking a medicine (name not known), white tablet, small one",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m2",
+     "form": "tablet",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "duration": "1 month",
+     "note": "Continue that same tablet",
+     "action": "continue",
+     "heard": "Continue that same tablet every morning for one month",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Which medicine? Its name was not said (Continue that same tablet)",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-worse-and-better",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning in the chest × 10 days, worse when lying down, relief with Digene",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said",
+   "The draft omits that the burning sensation occurs 'at night'."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-reports-list",
+  "wrong": [],
+  "page": {
+   "findings": [
+    {
+     "id": "r1",
+     "text": "HbA1c 9.2",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "r2",
+     "text": "creatinine 1.1",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "r3",
+     "text": "LDL 162",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m4",
+     "name": "Glycomet",
+     "generic": "Metformin",
+     "strength": "500 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 months",
+     "action": "change",
+     "heard": "Glycomet 500",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said",
+   "The doctor mentioned 'Sugar control is poor', which is not recorded in the findings."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-late-period",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Delayed periods × 2 weeks",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Back pain",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Brufen",
+     "generic": "Ibuprofen",
+     "strength": "400 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t4",
+     "text": "UPT",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "Brufen: check she is not pregnant, or review it in pregnancy",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-yes-to-both",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning micturition × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Increased frequency of urination × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "new-both-knees",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Knee pain × 6 months, right more than left",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Both knees have crepitus",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

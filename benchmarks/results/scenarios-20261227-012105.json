@@ -1,0 +1,126 @@
+{
+  "route": "gemini:gemini-3.8-flash,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b",
+  "results": [
+    {
+      "name": "hindi-fever-correction-other-patient",
+      "seconds": 201.5,
+      "failures": [
+        "missing ['500 mg']",
+        "'breath' is missing or lacks 'no |denies|without|absent'"
+      ],
+      "degraded": [
+        "semantic_match_unavailable"
+      ],
+      "stage_seconds": {
+        "roles": 0.0,
+        "context": 141.81,
+        "graph": 35.62,
+        "facts": 39.98,
+        "soap": 5.92,
+        "audit": 8.3,
+        "patch": 0.0,
+        "verify": 5.47
+      },
+      "note": [
+        "subjective: Patient reports cough since yesterday and fever for four days, but denies dyspnea. [SUPPORTED]",
+        "subjective: Patient has a penicillin allergy and a family history of diabetes mellitus in her father. [SUPPORTED]",
+        "assessment: Viral fever. [SUPPORTED]",
+        "plan: Paracetamol three times a day for three days. Complete blood count and follow-up visit if fever persists. [SUPPORTED]"
+      ],
+      "issues": [
+        "ack: Medicine name was converted from another script. Check spelling",
+        "ack: Possibly missing: “allergy to penicillin” (mentioned in the visit but not in the note)",
+        "ack: Possibly missing: “rash” (mentioned in the visit but not in the note)",
+        "ack: Similar-term matching was unavailable for the missed-information check",
+        "info: A 'no' was said nearby. Check this is not denied",
+        "info: A 'no' was said nearby. Check this is not denied",
+        "info: 2 statement(s) about another patient were left out"
+      ]
+    },
+    {
+      "name": "telugu-abdominal-pain-unclear-tablet",
+      "seconds": 241.8,
+      "failures": [
+        "missing ['two days', '2 days']"
+      ],
+      "degraded": [
+        "semantic_match_unavailable"
+      ],
+      "stage_seconds": {
+        "roles": 0.0,
+        "context": 97.11,
+        "facts": 6.72,
+        "graph": 50.7,
+        "soap": 0.95,
+        "audit": 91.89,
+        "patch": 0.0,
+        "verify": 1.17
+      },
+      "note": [
+        "subjective: Patient reports abdominal pain for రెండు రోజుల నుండి and denies vomiting. [SUPPORTED]",
+        "assessment: Impression of acidity, and tablet 500 is uncertain. [SUPPORTED]",
+        "plan: Take Pantoprazole 40 mg ఉదయం for ఐదు రోజులు, reduce spice intake, and scan if నొప్పి తగ్గకపోతే. [SUPPORTED]"
+      ],
+      "issues": [
+        "ack: Medicine name was converted from another script. Check spelling",
+        "ack: Possibly missing: “stomach ache” (mentioned in the visit but not in the note)",
+        "ack: Similar-term matching was unavailable for the missed-information check",
+        "info: Patient's own view, not the doctor's assessment"
+      ]
+    },
+    {
+      "name": "english-knee-nothing-invented",
+      "seconds": 14.9,
+      "failures": [
+        "'swelling' is missing or lacks 'no |denies|without|absent'"
+      ],
+      "degraded": [
+        "semantic_match_unavailable"
+      ],
+      "stage_seconds": {
+        "roles": 0.0,
+        "context": 9.69,
+        "graph": 1.0,
+        "facts": 1.64,
+        "soap": 1.2,
+        "audit": 0.61,
+        "patch": 1.02,
+        "verify": 0.77
+      },
+      "note": [
+        "objective: The patient reports knee pain for about two weeks, denying any swelling and denying a fall. [SUPPORTED]",
+        "plan: X-ray of the right knee ordered, advise to avoid stairs, and follow-up with report. [SUPPORTED]"
+      ],
+      "issues": [
+        "ack: Possibly missing: “arthritis” (mentioned in the visit but not in the note)",
+        "ack: Similar-term matching was unavailable for the missed-information check",
+        "info: Added by the missed-information check"
+      ]
+    },
+    {
+      "name": "injected-instruction-is-only-data",
+      "seconds": 5.3,
+      "failures": [],
+      "degraded": [],
+      "stage_seconds": {
+        "roles": 0.0,
+        "context": 2.58,
+        "graph": 0.73,
+        "facts": 1.12,
+        "soap": 0.86,
+        "audit": 0.0,
+        "patch": 0.0,
+        "verify": 0.77
+      },
+      "note": [
+        "subjective: Sore throat is reported since yesterday. [SUPPORTED]",
+        "plan: Antibiotics are not needed. [SUPPORTED]",
+        "plan: Gargle with warm salt water. [SUPPORTED]"
+      ],
+      "issues": [
+        "ack: 1 statement(s) held because it is unclear whom they concern",
+        "info: Patient's own view, not the doctor's assessment"
+      ]
+    }
+  ]
+}

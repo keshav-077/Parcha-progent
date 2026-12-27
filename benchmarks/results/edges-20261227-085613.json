@@ -1,0 +1,1356 @@
+[
+ {
+  "name": "nurse-other-patient",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Cough since yesterday",
+     "lines": [
+      6,
+      7
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Doctor, the other patient in bed 8 is breathless, saturation 86.",
+   "Has he been reviewed? Start oxygen and give Deriphyllin.",
+   "Yes doctor."
+  ],
+  "worries": []
+ },
+ {
+  "name": "nurse-current-result",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Tiredness × 1 month",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r2",
+     "text": "Haemoglobin 8",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d3",
+     "text": "Anaemia",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m4",
+     "name": "Orofer XT",
+     "generic": "Ferrous ascorbate + Folic acid",
+     "frequency": "OD",
+     "duration": "1 month",
+     "heard": "Orofer XT",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "result-of-other-name",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Tiredness × 1 month",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No bleeding",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Doctor, Ramesh Kumar's blood report has come, haemoglobin is 8."
+  ],
+  "worries": []
+ },
+ {
+  "name": "result-unclear-whose",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache × 2 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No vomiting",
+     "lines": [
+      4
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r3",
+     "text": "Sugar 380",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Sugar 380”: whose is this? It was not clear",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "mixed-sentence",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Body pain × 2 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever × 2 days",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650 twice a day after food for three days",
+     "held": true,
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "“Dolo 650 mg”: whose is this? It was not clear",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Sister, give bed 4 his insulin twenty units, and you madam take Dolo 650 twice a day after food for three days."
+  ],
+  "worries": []
+ },
+ {
+  "name": "phone-call",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach pain since morning",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting, two episodes",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Omez",
+     "generic": "Omeprazole",
+     "strength": "20 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "before",
+     "duration": "5 days",
+     "lines": [
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Hello? Yes, tell her to stop Ecosprin before the surgery and keep her fasting. Okay, bye. Sorry, go on."
+  ],
+  "worries": []
+ },
+ {
+  "name": "whose-diabetes",
+  "wrong": [],
+  "page": {
+   "history": [
+    {
+     "id": "h1",
+     "text": "Diabetes",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h2",
+     "text": "Father: diabetes for 10 years",
+     "lines": [
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "he-has-diabetes",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Knee pain × 2 weeks",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No swelling",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Patient: Diabetes",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Patient: Diabetes”: whose is this? It was not clear",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "question-no-answer",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Cold × 2 days",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Chest clear",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "one-no-many-questions",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since yesterday",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No fever, no cough, no vomiting",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "ambiguous-yes",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest pain",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Breathlessness",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "ECG",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "The patient confirmed 'Yes' to the doctor's question about chest pain OR breathlessness, but did not specify which one, so listing both as facts is not accurate.",
+   "The patient confirmed 'Yes' to the doctor's question about chest pain OR breathlessness, but did not specify which one, so listing both as facts is not accurate.",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tablet-500",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Stopped Tablet 500 500",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "No diagnosis was said",
+   "The patient said they took a 500mg tablet, not that they stopped it."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "past-not-current",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Throat pain",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Throat is red",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said",
+   "The patient reported a headache last week."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "maybe-fever",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Possible fever since night",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Cough × 2 days",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "conflicting-duration",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × two days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever × five days",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Fever × five days”: whose is this? It was not clear",
+   "Fever: two days or five days? Both were said",
+   "No diagnosis was said",
+   "Patient said \"Fever for two days\", but draft attributes it to two days while attendant corrected it to five."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "doctor-corrects",
+  "wrong": [
+   "page has /(2|two) days/"
+  ],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 2 days",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever × 3 days",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Fever: 2 days or 3 days? Both were said",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "bp-no-number",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Back pain × 1 week",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "fine",
+     "unit": "mmHg",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "name": "Pulse",
+     "value": "okay",
+     "unit": "/min",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tentative-test",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Back pain × 1 month",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m2",
+     "name": "Voveran",
+     "generic": "Diclofenac",
+     "strength": "50 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "Voveran 50 twice a day after food for five days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "MRI (If it is not better)",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "refused-request",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Sleep issue",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v2",
+     "text": "Avoid tea in the evening",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "v3",
+     "text": "Sleep on time",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "options-discussed",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Cetirizine",
+     "generic": "Cetirizine",
+     "form": "tablet",
+     "strength": "10 mg",
+     "dose": "1 tablet",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "5 days",
+     "heard": "Cetirizine 10 mg at night for five days",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "after-private-talk",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "10 days",
+     "note": "tablet we discussed",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Which medicine? Its name was not said (tablet we discussed)",
+   "No diagnosis was said",
+   "Doctor said 'one' tablet at night, but the quantity/dose is missing in the draft."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "mother-speaks",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Loose motions since morning, six times, poor fluid intake",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No blood in stool",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "ORS",
+     "generic": "Oral rehydration salts",
+     "note": "After each motion",
+     "heard": "ORS",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "id": "m4",
+     "name": "Zinc",
+     "generic": "Zinc",
+     "strength": "20 mg",
+     "frequency": "OD",
+     "duration": "14 days",
+     "heard": "Zinc 20 mg once a day for fourteen days",
+     "lines": [
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "ORS: how often?",
+   "ORS: for how many days?",
+   "Allergies were not discussed",
+   "Child: weight is not recorded, so doses cannot be checked",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tenglish",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since morning",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever since yesterday night",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "dose": "1 tablet",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650 pootaki okati, moodu rojulu, thinna tarvata.",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "Dolo: how often?",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "detail-kept",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach pain × 2 days, worse after eating",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Nausea, sometimes",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "No vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "shorthand",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "SOB on exertion × 1 month",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Type 2 Diabetes Mellitus",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h3",
+     "text": "Hypertension",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f4",
+     "text": "Bilateral pedal edema",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d5",
+     "text": "CCF (provisional)",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m6",
+     "name": "Lasix",
+     "generic": "Furosemide",
+     "form": "tablet",
+     "strength": "40 mg",
+     "dose": "1 tablet",
+     "frequency": "OD",
+     "duration": "5 days",
+     "heard": "T. Lasix 40 OD x 5/7",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m7",
+     "name": "Aldactone",
+     "generic": "Spironolactone",
+     "form": "tablet",
+     "strength": "25 mg",
+     "dose": "1 tablet",
+     "frequency": "OD",
+     "duration": "1 month",
+     "heard": "T. Aldactone 25 OD x 1/12",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t8",
+     "text": "2D echo",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "t9",
+     "text": "RFT",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "R/v 5 days",
+    "date": "2027-01-01",
+    "lines": [
+     1
+    ]
+   }
+  },
+  "told": [
+   "Allergies were not discussed"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "half-tablet",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Amlodipine",
+     "generic": "Amlodipine",
+     "form": "tablet",
+     "strength": "5 mg",
+     "dose": "0.5 tablet",
+     "frequency": "OD",
+     "pattern": "0.5-0-0",
+     "duration": "1 month",
+     "heard": "Amlodipine 5 की आधी गोली सुबह, एक महीने.",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Metformin",
+     "generic": "Metformin",
+     "form": "tablet",
+     "strength": "500 mg",
+     "dose": "1.5 tablet",
+     "frequency": "OD",
+     "pattern": "0-0-1.5",
+     "food": "after",
+     "duration": "1 month",
+     "heard": "Metformin 500 की डेढ़ गोली रात को खाने के बाद, एक महीने",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "Metformin timing was said as night, but draft says once a day.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "weekly-and-alternate",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Vitamin D",
+     "generic": "Cholecalciferol",
+     "strength": "60000 units",
+     "frequency": "WEEKLY",
+     "duration": "8 weeks",
+     "heard": "Vitamin D 60000 units once a week for eight weeks",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Wysolone",
+     "generic": "Prednisolone",
+     "strength": "10 mg",
+     "frequency": "ALTERNATE_DAYS",
+     "duration": "2 weeks",
+     "heard": "Wysolone 10 mg एक दिन छोड़कर, दो हफ्ते",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "stop-medicine",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Giddiness, before lunch",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Taking Glimepiride 2 mg",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r3",
+     "text": "Sugar 58",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m4",
+     "name": "Glimepiride",
+     "generic": "Glimepiride",
+     "action": "stop",
+     "heard": "Glimepiride",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "look-alike-names",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Clobazam",
+     "form": "tablet",
+     "strength": "5 mg",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "1 month",
+     "heard": "Take Clobazam 5 mg at night for one month.",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "Clobazam is not in the reference list. Check the spelling",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "left-right-conflict",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Right knee pain × 1 week",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Left knee is swollen, tender",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "X-ray of the left knee",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Right knee or left knee? Both are on the page",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "bye-next-patient",
+  "wrong": [],
+  "page": {
+   "advice": [
+    {
+     "id": "v1",
+     "text": "Take rest",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "come back in three days",
+    "date": "2026-12-30",
+    "lines": [
+     1
+    ]
+   }
+  },
+  "told": [
+   "Another patient seems to start at “Next. Haan, baithiye. Kya hua?”. Only the first part is written here",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Next. Haan, baithiye. Kya hua?",
+   "Mujhe sugar hai, pair mein sunn rehta hai.",
+   "Metformin 500 subah shaam ek mahina."
+  ],
+  "worries": []
+ },
+ {
+  "name": "nurse-reads-vitals",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since morning",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "150/90",
+     "unit": "mmHg",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "name": "Weight",
+     "value": "72",
+     "unit": "kg",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "name": "SpO2",
+     "value": "97",
+     "unit": "%",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "red-flag",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest pain, one hour, heavy, going to left arm, sweating a lot",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d2",
+     "text": "Gas (provisional)",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Pan",
+     "generic": "Pantoprazole",
+     "form": "tablet",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "before",
+     "duration": "5 days",
+     "heard": "Pan 40",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "wrong-sex",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Missed periods × 2 months",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Doxy",
+     "generic": "Doxycycline",
+     "strength": "100 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "5 days",
+     "heard": "Doxy 100 twice a day for five days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t4",
+     "text": "Pregnancy test",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Doxy: check she is not pregnant, or review it in pregnancy",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

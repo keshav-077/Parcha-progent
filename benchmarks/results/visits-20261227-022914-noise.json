@@ -1,0 +1,494 @@
+[
+ {
+  "name": "te-fever",
+  "wrong": [],
+  "seconds": [
+   5.2,
+   13.8,
+   0.3
+  ],
+  "must": [
+   "Cetirizine: which strength? (5, 10 mg)"
+  ],
+  "look": [],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 3 days",
+     "lines": [
+      3
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Body ache × 3 days",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "Cough × 3 days",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "c4",
+     "text": "No cold",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h5",
+     "text": "Diabetes",
+     "lines": [
+      8
+     ]
+    },
+    {
+     "id": "h6",
+     "text": "Taking Metformin",
+     "lines": [
+      9
+     ]
+    }
+   ],
+   "allergies": [
+    {
+     "id": "a7",
+     "text": "Penicillin",
+     "lines": [
+      11
+     ],
+     "reaction": "rashes"
+    }
+   ],
+   "allergy_status": "known",
+   "vitals": [
+    {
+     "name": "Temp",
+     "value": "101",
+     "unit": "°F",
+     "lines": [
+      12
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f8",
+     "text": "Throat red",
+     "lines": [
+      13
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d9",
+     "text": "Viral fever (provisional)",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m10",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "డోలో 650 రోజుకి మూడు సార్లు భోజనం తర్వాత మూడు రోజులు వేసుకోండి",
+     "lines": [
+      15
+     ]
+    },
+    {
+     "id": "m11",
+     "name": "Cetirizine",
+     "generic": "Cetirizine",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "5 days",
+     "heard": "సెట్రిజిన్ రాత్రి ఒకటి ఐదు రోజులు",
+     "lines": [
+      16
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t12",
+     "text": "CBC",
+     "lines": [
+      17
+     ]
+    },
+    {
+     "id": "t13",
+     "text": "Dengue test",
+     "lines": [
+      17
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v14",
+     "text": "Drink more water",
+     "lines": [
+      18
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Come back after 3 days with reports",
+    "date": "2026-12-30",
+    "lines": [
+     19
+    ]
+   },
+   "language": "te"
+  },
+  "lines": [
+   "A doctor: రండి కూర్చోండి.",
+   "A doctor: ఏమైందమ్మా?",
+   "B patient: డాక్టర్ గారు మూడు రోజుల నుండి జ్వరం వస్తోంది.",
+   "B patient: ఒళ్ళు నొప్పులు కూడా ఉన్నాయి.",
+   "A doctor: దగ్గు, జలుబు ఉందా?",
+   "B patient: దగ్గు ఉంది, జలుబు లేదు.",
+   "A doctor: బీపీ, షుగర్ ఏమైనా ఉన్నాయా?",
+   "B patient: నాకు షుగర్ ఉంది.",
+   "B patient: మెట్ఫోర్మిన్ వేసుకుంటున్నాను.",
+   "A doctor: ఏ మందుకైనా అలర్జీ ఉందా?",
+   "B patient: పెనిసిలిన్ పడదు నాకు, దద్దుర్లు వస్తాయి.",
+   "A doctor: సరే, టెంపరేచర్ 101 ఉంది.",
+   "A doctor: థ్రోట్ కొంచెం రెడ్ గా ఉంది.",
+   "A doctor: వైరల్ ఫీవర్ లా ఉంది.",
+   "A doctor: డోలో 650 రోజుకి మూడు సార్లు భోజనం తర్వాత మూడు రోజులు వేసుకోండి.",
+   "A doctor: సెట్రిజిన్ రాత్రి ఒకటి ఐదు రోజులు.",
+   "A doctor: సీబీసీ, డెంగ్యూ టెస్ట్ చేయించండి.",
+   "A doctor: నీళ్లు ఎక్కువ తాగండి.",
+   "A doctor: మూడు రోజుల తర్వాత రిపోర్ట్ తో రండి."
+  ]
+ },
+ {
+  "name": "hi-allergy-trap",
+  "wrong": [],
+  "seconds": [
+   3.9,
+   2.6,
+   0.3
+  ],
+  "must": [
+   "ALLERGY: Penicillin. Augmentin is Amoxicillin + Clavulanic acid"
+  ],
+  "look": [],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Throat pain × 5 days",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Difficulty in swallowing",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "Fever",
+     "lines": [
+      4
+     ]
+    }
+   ],
+   "allergies": [
+    {
+     "id": "a4",
+     "text": "Penicillin",
+     "lines": [
+      4
+     ],
+     "reaction": "difficulty in breathing"
+    }
+   ],
+   "allergy_status": "known",
+   "findings": [
+    {
+     "id": "f5",
+     "text": "White patches on tonsils",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d6",
+     "text": "Bacterial tonsillitis",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m7",
+     "name": "Augmentin",
+     "generic": "Amoxicillin + Clavulanic acid",
+     "form": "tablet",
+     "strength": "625",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "Augmentin 625",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "m8",
+     "name": "Zerodol P",
+     "generic": "Aceclofenac + Paracetamol",
+     "form": "tablet",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "3 days",
+     "heard": "Zerodol P",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v9",
+     "text": "Gargle with warm water",
+     "lines": [
+      8
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "After 5 days",
+    "date": "2027-01-01",
+    "lines": [
+     10
+    ]
+   },
+   "language": "hi"
+  },
+  "lines": [
+   "A doctor: बोलिए, क्या परेशानी है?",
+   "B patient: गले में बहुत दर्द है 5 दिन से, निगलने में तकलीफ होती है।",
+   "A doctor: बुखार?",
+   "B patient: हां, रात को आता है और डॉक्टर साहब मुझे पेनिसिलिन से एलर्जी है, एक बार इंजेक्शन के बाद सांस रुक गई थी।",
+   "A doctor: अच्छा, टॉन्सिल पर सफेद दाग हैं, बैक्टीरियल टॉन्सिलitis है।",
+   "A doctor: Augmentin 625 सुबह शाम खाने के बाद 5 दिन।",
+   "A doctor: Zerodol P दिन में दो बार 3 दिन।",
+   "A doctor: गर्म पानी से गरारे करो।",
+   "B patient: कब आना है?",
+   "A doctor: 5 दिन बाद।"
+  ]
+ },
+ {
+  "name": "en-dictation",
+  "wrong": [
+   "vitals: missing /pulse 82/ in “bp 130/84 pulse 80 sugar 240”"
+  ],
+  "seconds": [
+   4.7,
+   2.6,
+   0.2
+  ],
+  "must": [],
+  "look": [],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning micturition × 4 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No fever, no flank pain",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Diabetes (8 years)",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h4",
+     "text": "Taking Glycomet GP 1",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "allergy_status": "none",
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "130/84",
+     "unit": "mmHg",
+     "lines": [
+      5
+     ]
+    },
+    {
+     "name": "Pulse",
+     "value": "80",
+     "unit": "/min",
+     "lines": [
+      5
+     ]
+    },
+    {
+     "name": "Sugar",
+     "value": "240",
+     "unit": "random",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f5",
+     "text": "Abdomen soft",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "f6",
+     "text": "No tenderness",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d7",
+     "text": "Lower urinary tract infection with uncontrolled diabetes (provisional)",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m8",
+     "name": "Nitrofurantoin",
+     "generic": "Nitrofurantoin",
+     "form": "tablet",
+     "strength": "100 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "Tablet Nitrofurantoin 100 mg twice daily after food for 5 days",
+     "lines": [
+      8
+     ]
+    },
+    {
+     "id": "m9",
+     "name": "Glycomet GP",
+     "generic": "Glimepiride + Metformin",
+     "strength": "1",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "before",
+     "duration": "1 month",
+     "action": "continue",
+     "heard": "Glycomet GP 1 twice daily before food for 1 month",
+     "lines": [
+      9
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t10",
+     "text": "Urine routine and culture",
+     "lines": [
+      10
+     ]
+    },
+    {
+     "id": "t11",
+     "text": "HbA1c",
+     "lines": [
+      10
+     ]
+    },
+    {
+     "id": "t12",
+     "text": "Serum creatinine",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v13",
+     "text": "Drink 3 litres of water",
+     "lines": [
+      11
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Review after 5 days with reports",
+    "date": "2027-01-01",
+    "lines": [
+     12
+    ]
+   }
+  },
+  "lines": [
+   "A doctor: 45 year old male, known diabetic for 8 years, came with burning micturition for 4 days.",
+   "A doctor: No fever, no flank pain.",
+   "A doctor: On Glycomet GP 1 twice daily.",
+   "A doctor: No drug allergy.",
+   "A doctor: BP 130/84, pulse 80, random sugar 240.",
+   "A doctor: Abdomen soft, no tenderness.",
+   "A doctor: Impression: Lower urinary tract infection with uncontrolled diabetes.",
+   "A doctor: Tablet Nitrofurantoin 100 mg twice daily after food for 5 days.",
+   "A doctor: Continue Glycomet GP 1 twice daily before food for 1 month.",
+   "A doctor: Urine routine and culture, HbA1c, serum creatinine.",
+   "A doctor: Drink 3 litres of water.",
+   "A doctor: Review after 5 days with reports."
+  ]
+ }
+]

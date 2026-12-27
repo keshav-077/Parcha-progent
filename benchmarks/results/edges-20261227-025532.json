@@ -1,0 +1,318 @@
+[
+ {
+  "name": "tenglish",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since morning",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever since yesterday night",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "form": "tablet",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "The doctor said to take one tablet, not twice a day.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "detail-kept",
+  "wrong": [
+   "page lacks /eating|meals|food/"
+  ],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach pain × 2 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Nausea",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "No vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "half-tablet",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Amlodipine",
+     "generic": "Amlodipine",
+     "form": "tablet",
+     "strength": "5 mg",
+     "dose": "0.5 tablet",
+     "frequency": "OD",
+     "pattern": "0.5-0-0",
+     "duration": "1 month",
+     "heard": "Amlodipine 5 की आधी गोली सुबह, एक महीने",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Metformin",
+     "generic": "Metformin",
+     "form": "tablet",
+     "strength": "500 mg",
+     "dose": "1.5 tablet",
+     "frequency": "HS",
+     "pattern": "0-0-1.5",
+     "food": "after",
+     "duration": "1 month",
+     "heard": "Metformin 500 की डेढ़ गोली रात को खाने के बाद, एक महीने",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "stop-medicine",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Giddiness before lunch",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Stopped Glimepiride 2 mg",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "Sugar",
+     "value": "58",
+     "unit": "mg/dL",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Glimepiride",
+     "generic": "Glimepiride",
+     "action": "stop",
+     "heard": "Glimepiride",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "look-alike-names",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Clobazam",
+     "strength": "5",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "one month",
+     "heard": "Clobazam 5 mg at night for one month",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "Clobazam is not in the reference list. Check the spelling",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "bye-next-patient",
+  "wrong": [
+   "page lacks /3 days|three days/",
+   "page has /metformin/",
+   "page has /numb|sunn/",
+   "page has /diabet|sugar/"
+  ],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Numbness in feet",
+     "lines": [
+      4
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Diabetes",
+     "lines": [
+      4
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Metformin",
+     "generic": "Metformin",
+     "strength": "500 mg",
+     "dose": "1 tablet",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "1 month",
+     "heard": "Metformin 500 subah shaam ek mahina",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Take rest, come back in three days.",
+   "Thank you doctor."
+  ],
+  "worries": []
+ },
+ {
+  "name": "wrong-sex",
+  "wrong": [
+   "doctor not told /pregnan/"
+  ],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Missed periods × 2 months",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Doxy",
+     "generic": "Doxycycline",
+     "strength": "100 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "5 days",
+     "heard": "Doxy 100 twice a day for five days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t4",
+     "text": "Pregnancy test",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

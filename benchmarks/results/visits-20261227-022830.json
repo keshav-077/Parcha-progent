@@ -1,0 +1,1248 @@
+[
+ {
+  "name": "te-fever",
+  "wrong": [],
+  "seconds": [
+   5.9,
+   1.7,
+   0.4
+  ],
+  "must": [
+   "Cetirizine: which strength? (5, 10 mg)"
+  ],
+  "look": [
+   "The doctor said the throat is red, not congested."
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 3 days",
+     "lines": [
+      3
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Body ache",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "Cough",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "c4",
+     "text": "No cold",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h5",
+     "text": "Diabetes",
+     "lines": [
+      8
+     ]
+    },
+    {
+     "id": "h6",
+     "text": "Taking Metformin",
+     "lines": [
+      9
+     ]
+    }
+   ],
+   "allergies": [
+    {
+     "id": "a7",
+     "text": "Penicillin",
+     "lines": [
+      11,
+      12
+     ],
+     "reaction": "Rash"
+    }
+   ],
+   "allergy_status": "known",
+   "vitals": [
+    {
+     "name": "Temp",
+     "value": "101",
+     "unit": "°F",
+     "lines": [
+      13
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f8",
+     "text": "Throat congested",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d9",
+     "text": "Viral fever (provisional)",
+     "lines": [
+      15
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m10",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "డోలో 650",
+     "lines": [
+      16
+     ]
+    },
+    {
+     "id": "m11",
+     "name": "Cetirizine",
+     "generic": "Cetirizine",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "5 days",
+     "heard": "సెట్రిజీన్",
+     "lines": [
+      17
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t12",
+     "text": "CBC",
+     "lines": [
+      18
+     ]
+    },
+    {
+     "id": "t13",
+     "text": "Dengue test",
+     "lines": [
+      18
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v14",
+     "text": "Drink plenty of water",
+     "lines": [
+      19
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Come back with reports after 3 days",
+    "date": "2026-12-30",
+    "lines": [
+     20
+    ]
+   },
+   "language": "te"
+  },
+  "lines": [
+   "A doctor: రండి కూర్చోండి.",
+   "A doctor: ఏమైందమ్మా?",
+   "B patient: డాక్టర్ గారు మూడు రోజుల నుండి జ్వరం వస్తోంది.",
+   "B patient: ఒళ్ళు నొప్పులు కూడా ఉన్నాయి.",
+   "A doctor: దగ్గు, జలుబు ఉందా?",
+   "B patient: దగ్గు ఉంది, జలుబు లేదు.",
+   "A doctor: బీపీ, షుగర్ ఏమైనా ఉన్నాయా?",
+   "B patient: నాకు షుగర్ ఉంది.",
+   "B patient: మెట్ఫోర్మిన్ వేసుకుంటున్నాను.",
+   "A doctor: ఏమందుకైనా అలర్జీ ఉందా?",
+   "B patient: పెనిసిలిన్ పడదు నాకు.",
+   "B patient: దద్దుర్లు వస్తాయి.",
+   "A doctor: సరే టెంపరేచర్ 101 ఉంది.",
+   "A doctor: ్రోట్ కొంచెం రెడ్ గా ఉంది.",
+   "A doctor: వైరల్ ఫీవర్ లా ఉంది.",
+   "A doctor: డోలో 650 రోజుకి మూడుసార్లు భోజనం తర్వాత మూడు రోజులు వేసుకోండి.",
+   "A doctor: సెట్రిజీన్ రాత్రి ఒకటి ఐదు రోజులు.",
+   "A doctor: సీబీసీ, డెంగ్యూ టెస్ట్ చేయించండి.",
+   "A doctor: నీళ్లు ఎక్కువ తాగండి.",
+   "A doctor: మూడు రోజుల తర్వాత రిపోర్ట్ తో రండి."
+  ]
+ },
+ {
+  "name": "hi-bp",
+  "wrong": [
+   "follow_up: missing /2 weeks|two weeks/ in “2 हफ़्ते बाद दिखाइए 2027-01-10”"
+  ],
+  "seconds": [
+   4.8,
+   1.7,
+   0.6
+  ],
+  "must": [],
+  "look": [
+   "Allergies were not discussed"
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache × 2 weeks",
+     "lines": [
+      3
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Dizziness × 2 weeks",
+     "lines": [
+      3
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "No chest pain",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h4",
+     "text": "Stopped Amlodipine 5 mg",
+     "lines": [
+      7
+     ]
+    },
+    {
+     "id": "h5",
+     "text": "Father: Father had heart attack",
+     "lines": [
+      11
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "160/100",
+     "unit": "mmHg",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d6",
+     "text": "Hypertension",
+     "lines": [
+      12
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m7",
+     "name": "Telmisartan",
+     "generic": "Telmisartan",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "empty_stomach",
+     "duration": "1 month",
+     "heard": "Telmisartan 40 mg सुबह खाली पेट रोज़",
+     "lines": [
+      13
+     ]
+    },
+    {
+     "id": "m8",
+     "name": "Amlodipine",
+     "generic": "Amlodipine",
+     "strength": "5 mg",
+     "frequency": "OD",
+     "pattern": "0-0-1",
+     "food": "after",
+     "duration": "1 month",
+     "heard": "एमलोडipine 5 mg रात को खाने के बाद रोज़",
+     "lines": [
+      13
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t9",
+     "text": "ECG",
+     "lines": [
+      14
+     ]
+    },
+    {
+     "id": "t10",
+     "text": "Creatinine",
+     "lines": [
+      14
+     ]
+    },
+    {
+     "id": "t11",
+     "text": "Lipid profile",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v12",
+     "text": "Reduce salt intake",
+     "lines": [
+      15
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "2 हफ़्ते बाद दिखाइए",
+    "date": "2027-01-10",
+    "lines": [
+     16
+    ]
+   },
+   "language": "hi"
+  },
+  "lines": [
+   "A doctor: आइए, बैठिए।",
+   "A doctor: क्या तकलीफ़ है?",
+   "B patient: डॉक्टर साहब, 2 हफ़्ते से सिर में दर्द रहता है और चक्कर भी आते हैं।",
+   "A doctor: सीने में दर्द या सांस फूलना?",
+   "B patient: नहीं, सीने में दर्द नहीं है।",
+   "A doctor: पहले से कोई दवाई चल रही है?",
+   "B patient: हां, एमलोडipine 5 चल रही थी, पर 1 महीने से बंद कर दी।",
+   "A doctor: बंद क्यों कर दी?",
+   "A doctor: बीपी देखते हैं।",
+   "A doctor: 160/100 है, काफ़ी ज़्यादा है।",
+   "B patient: मेरे पिताजी को भी हार्ट अटैक आया था।",
+   "A doctor: देखिए, हाइपरटेंशन है, कंट्रोल में नहीं है।",
+   "A doctor: Telmisartan 40 mg सुबह खाली पेट रोज़, एमलोडipine 5 mg रात को खाने के बाद रोज़, दोनों 1 महीने तक।",
+   "A doctor: ईसीजी, क्रिएटिनिन और लिपिड प्रोफाइल करवा लीजिए।",
+   "A doctor: नमक कम कीजिए।",
+   "A doctor: 2 हफ़्ते बाद दिखाइए।"
+  ]
+ },
+ {
+  "name": "en-knee",
+  "wrong": [],
+  "seconds": [
+   5.1,
+   2.3,
+   0.3
+  ],
+  "must": [
+   "Volini gel: which strength? (25, 50, 75, 100 mg)",
+   "Volini gel: for how many days?",
+   "Volini gel: can worsen a stomach ulcer or gastritis"
+  ],
+  "look": [
+   "Allergies were not discussed"
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Right knee pain × 2 weeks",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Knee swelling",
+     "lines": [
+      8
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "No fall or injury",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h4",
+     "text": "Stomach ulcer (last year)",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f5",
+     "text": "Crepitus present, no warmth",
+     "lines": [
+      12
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d6",
+     "text": "Early osteoarthritis (provisional)",
+     "lines": [
+      13
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m7",
+     "name": "Paracetamol",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "1 week",
+     "heard": "Paracetamol 650 twice a day after food for one week",
+     "lines": [
+      17
+     ]
+    },
+    {
+     "id": "m8",
+     "name": "Volini gel",
+     "generic": "Diclofenac",
+     "form": "gel",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "heard": "Volini gel at night",
+     "lines": [
+      18
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t9",
+     "text": "X-ray of the right knee standing",
+     "lines": [
+      19
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v10",
+     "text": "Avoid squatting",
+     "lines": [
+      20
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "come back after one week with the X-ray",
+    "date": "2027-01-03",
+    "lines": [
+     20
+    ]
+   }
+  },
+  "lines": [
+   "A doctor: Good morning.",
+   "A doctor: Please sit.",
+   "A doctor: What is troubling you?",
+   "B patient: Doctor, my right knee is paining since two weeks, mostly while climbing the stairs.",
+   "A doctor: Any fall or injury?",
+   "A doctor: Any swelling?",
+   "B patient: No, I did not fall.",
+   "B patient: Little swelling is there in the evening.",
+   "A doctor: Any acidity, ulcer, kidney problem?",
+   "B patient: I had a stomach ulcer last year.",
+   "A doctor: Okay, let me see the knee.",
+   "A doctor: There is some crepitus, no warmth.",
+   "A doctor: This looks like early osteoarthritis.",
+   "B patient: Should I take Combiflam?",
+   "B patient: My neighbor gave me.",
+   "A doctor: No, no, no Combiflam for you because of the ulcer.",
+   "A doctor: Take Paracetamol 650 twice a day after food for one week.",
+   "A doctor: Also apply Volini gel at night.",
+   "A doctor: Get an X-ray of the right knee standing.",
+   "A doctor: Avoid squatting and come back after one week with the X-ray."
+  ]
+ },
+ {
+  "name": "ta-gastric",
+  "wrong": [
+   "follow_up: missing /10 days|ten days/ in “10 நாள் கழிச்சு வாங்க 2027-01-06”"
+  ],
+  "seconds": [
+   5.0,
+   2.2,
+   0.2
+  ],
+  "must": [
+   "Heard “ஜெலுசில் சிரப் சாப்பிட்ட பிறகு 10 ml மூணு வேளை ஐந்து நாள்”. Is it Gelusil syrup?",
+   "Heard “பிபி மாத்திரையை அப்படியே தொடருங்க”. Is it Amlong?",
+   "Amlong 5 mg: this strength was not clearly heard",
+   "Amlong: how often?",
+   "Amlong: for how many days?"
+  ],
+  "look": [
+   "Allergies were not discussed",
+   "Gelusil syrup is not in the reference list. Check the spelling",
+   "Gelusil syrup: check the duration “5 days”"
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach burning × 1 week",
+     "lines": [
+      3,
+      4
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No vomiting, no blood in stools",
+     "lines": [
+      5,
+      6,
+      7
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Taking Amlong 5 mg",
+     "lines": [
+      9
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d4",
+     "text": "Gastritis (provisional)",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m5",
+     "name": "Pantoprazole",
+     "generic": "Pantoprazole",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "empty_stomach",
+     "duration": "10 days",
+     "heard": "பான்டோபிரசோல் 40 காலையில் வெறும் வயிற்றில் 10 நாள்",
+     "lines": [
+      11
+     ]
+    },
+    {
+     "id": "m6",
+     "name": "Gelusil syrup",
+     "dose": "10 ml",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "ஜெலுசில் சிரப் சாப்பிட்ட பிறகு 10 ml மூணு வேளை ஐந்து நாள்",
+     "lines": [
+      12
+     ]
+    },
+    {
+     "id": "m7",
+     "name": "Amlong",
+     "generic": "Amlodipine",
+     "strength": "5 mg",
+     "action": "continue",
+     "heard": "பிபி மாத்திரையை அப்படியே தொடருங்க",
+     "lines": [
+      13
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v8",
+     "text": "Reduce spicy food and coffee",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "10 நாள் கழிச்சு வாங்க",
+    "date": "2027-01-06",
+    "lines": [
+     15
+    ]
+   },
+   "language": "ta"
+  },
+  "lines": [
+   "A doctor: வாங்க உட்காருங்க.",
+   "A doctor: என்ன பிரச்சனை?",
+   "B patient: டாக்டர், ஒரு வாரமா வயிறு எரிச்சல்.",
+   "B patient: சாப்பிட்ட பிறகு அதிகமா இருக்கு.",
+   "A doctor: வாந்தி இருக்கா?",
+   "A doctor: மலத்தில் ரத்தம்?",
+   "B patient: வாந்தி இல்லை, ரத்தமும் இல்லை.",
+   "A doctor: வேற ஏதாவது மாத்திரை சாப்பிடுறீங்களா?",
+   "B patient: பிபிக்கு அம்லாங் 5 தினமும் காலையில சாப்பிடுறேன்.",
+   "A doctor: சரி, கேஸ்ட்ரைடிஸ் மாதிரி இருக்கு.",
+   "A doctor: பான்டோபிரசோல் 40 காலையில் வெறும் வயிற்றில் 10 நாள்.",
+   "A doctor: ஜெலுசில் சிரப் சாப்பிட்ட பிறகு 10 ml மூணு வேளை ஐந்து நாள்.",
+   "A doctor: பிபி மாத்திரையை அப்படியே தொடருங்க.",
+   "A doctor: காரம், காபி குறைங்க.",
+   "A doctor: சரியாகலன்னா 10 நாள் கழிச்சு வாங்க."
+  ]
+ },
+ {
+  "name": "hi-child",
+  "wrong": [
+   "follow_up: missing /2 days|two days/ in “दो दिन बाद दिखाना 2026-12-29”"
+  ],
+  "seconds": [
+   4.6,
+   1.6,
+   0.3
+  ],
+  "must": [
+   "Calpol: for how many days?",
+   "Ondem: which strength? (2, 4, 8 mg)"
+  ],
+  "look": [
+   "Allergies were not discussed"
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × last night",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting × twice",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "Mild cough",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "c4",
+     "text": "No diarrhea",
+     "lines": [
+      5,
+      6
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "Weight",
+     "value": "15",
+     "unit": "kg",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "name": "Temp",
+     "value": "102",
+     "unit": "°F",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f5",
+     "text": "Throat clear",
+     "lines": [
+      7
+     ]
+    },
+    {
+     "id": "f6",
+     "text": "Chest clear",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d7",
+     "text": "Viral (provisional)",
+     "lines": [
+      8
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m8",
+     "name": "Calpol",
+     "generic": "Paracetamol",
+     "form": "syrup",
+     "strength": "250 mg",
+     "dose": "5 ml",
+     "frequency": "OTHER",
+     "note": "every 6 hours SOS for fever only",
+     "heard": "कैल्पोल सिरप 250 5 ml हर 6 घंटे पे सिर्फ बुखार होने पर",
+     "lines": [
+      9
+     ]
+    },
+    {
+     "id": "m9",
+     "name": "Ondem",
+     "generic": "Ondansetron",
+     "form": "syrup",
+     "dose": "4 ml",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "2 days",
+     "heard": "Ondem सिरप 4 ml दिन में दो बार, दो दिन",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v10",
+     "text": "Continue giving ORS",
+     "lines": [
+      11
+     ]
+    },
+    {
+     "id": "v11",
+     "text": "Bring immediately if lethargic or decreased urine output",
+     "lines": [
+      12
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "दो दिन बाद दिखाना",
+    "date": "2026-12-29",
+    "lines": [
+     12
+    ]
+   },
+   "language": "hi"
+  },
+  "lines": [
+   "A doctor: आइए, बच्चे को क्या हुआ?",
+   "B patient: डॉक्टर साहब मेरा बेटा 4 साल का है, कल रात से बुखार है और दो बार उल्टी हुई।",
+   "A doctor: वजन कितना है?",
+   "B patient: 15 किलो।",
+   "A doctor: दस्त, खांसी?",
+   "B patient: दस्त नहीं है, हल्की खांसी है।",
+   "A doctor: टेंपरेचर 102 है, गला ठीक है, चेस्ट क्लियर है।",
+   "A doctor: वायरल लग रहा है।",
+   "A doctor: कैल्पोल सिरप 250 5 ml हर 6 घंटे पे सिर्फ बुखार होने पर।",
+   "A doctor: Ondem सिरप 4 ml दिन में दो बार, दो दिन।",
+   "A doctor: ORS पिलाते रहिए।",
+   "A doctor: अगर सुस्त हो जाए या पेशाब कम हो तो तुरंत लेकर आना, नहीं तो दो दिन बाद दिखाना।"
+  ]
+ },
+ {
+  "name": "te-followup",
+  "wrong": [
+   "follow_up: missing /month/ in “నెల తర్వాత రండి. 2027-01-26”"
+  ],
+  "seconds": [
+   4.5,
+   2.4,
+   1.2
+  ],
+  "must": [],
+  "look": [
+   "Allergies were not discussed",
+   "Metformin: check the duration “1 month”",
+   "No diagnosis was said",
+   "The draft lists 'Stopped Amlodipine 10 mg' as history, but the doctor explicitly instructed to stop it now in line 9."
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Swelling in legs × 2 weeks",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Stopped Amlodipine 10 mg",
+     "lines": [
+      5
+     ]
+    },
+    {
+     "id": "h3",
+     "text": "Taking Metformin 500 mg",
+     "lines": [
+      12,
+      13
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "130/80",
+     "unit": "mmHg",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f4",
+     "text": "Bilateral pedal edema",
+     "lines": [
+      8
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m5",
+     "name": "Amlodipine",
+     "generic": "Amlodipine",
+     "action": "stop",
+     "heard": "ఆమ్లోడిపిన్ ఆపేయండి.",
+     "lines": [
+      9
+     ]
+    },
+    {
+     "id": "m6",
+     "name": "Telma",
+     "generic": "Telmisartan",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "duration": "1 month",
+     "heard": "టెల్మా 40 రోజు ఉదయం ఒకటి, నెల రోజులు.",
+     "lines": [
+      10
+     ]
+    },
+    {
+     "id": "m7",
+     "name": "Metformin",
+     "generic": "Metformin",
+     "strength": "500 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "1 month",
+     "action": "continue",
+     "heard": "మెట్‌ఫోర్మిన్ 500 అలాగే కొనసాగించండి.",
+     "lines": [
+      12,
+      13
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t8",
+     "text": "Creatinine urine test",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "నెల తర్వాత రండి.",
+    "date": "2027-01-26",
+    "lines": [
+     15
+    ]
+   },
+   "language": "te"
+  },
+  "lines": [
+   "A doctor: ఎలా ఉన్నారు ఇప్పుడు?",
+   "A doctor: బీపీ మందులు వేసుకుంటున్నారా?",
+   "B patient: వేసుకుంటున్నాను డాక్టర్, కానీ కాళ్లు వస్తున్నాయి రెండు వారాల నుండి.",
+   "A doctor: ఏ మందు వేసుకుంటున్నారు?",
+   "B patient: ఆమ్లోడిపిన్ 10",
+   "A doctor: దాని వల్ల కావచ్చు.",
+   "A doctor: బీపీ 130/80 ఉంది, బాగానే ఉంది.",
+   "A doctor: కాళ్ళ వాపు ఉంది రెండు వైపులా.",
+   "A doctor: ఆమ్లోడిపిన్ ఆపేయండి.",
+   "A doctor: దాని బదులు టెల్మా 40 రోజు ఉదయం ఒకటి, నెల రోజులు.",
+   "B patient: షుగర్ మందు కూడా వేసుకోవాలా?",
+   "A doctor: మెట్‌ఫోర్మిన్ 500 అలాగే కొనసాగించండి.",
+   "A doctor: రోజుకి రెండు సార్లు భోజనం తర్వాత, నెల రోజులు.",
+   "A doctor: క్రియాటినిన్ యూరిన్ టెస్ట్ చేయించండి.",
+   "A doctor: నెల తర్వాత రండి."
+  ]
+ },
+ {
+  "name": "hi-allergy-trap",
+  "wrong": [],
+  "seconds": [
+   4.2,
+   1.8,
+   0.3
+  ],
+  "must": [
+   "ALLERGY: Penicillin. Augmentin is Amoxicillin + Clavulanic acid"
+  ],
+  "look": [],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Throat pain × 5 days",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Difficulty in swallowing",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "Fever",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ],
+   "allergies": [
+    {
+     "id": "a4",
+     "text": "Penicillin",
+     "lines": [
+      4
+     ],
+     "reaction": "breathlessness after injection"
+    }
+   ],
+   "allergy_status": "known",
+   "findings": [
+    {
+     "id": "f5",
+     "text": "White spots on tonsils",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d6",
+     "text": "Bacterial tonsillitis",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m7",
+     "name": "Augmentin",
+     "generic": "Amoxicillin + Clavulanic acid",
+     "strength": "625",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "Augmentin 625 सुबह शाम खाने के बाद 5 दिन",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "m8",
+     "name": "Zerodol P",
+     "generic": "Aceclofenac + Paracetamol",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "3 days",
+     "heard": "Zerodol P दिन में दो बार 3 दिन",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v9",
+     "text": "Gargle with warm water",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "5 days later",
+    "date": "2027-01-01",
+    "lines": [
+     7,
+     8
+    ]
+   },
+   "language": "hi"
+  },
+  "lines": [
+   "A doctor: बोलिए, क्या परेशानी है?",
+   "B patient: गले में बहुत दर्द है 5 दिन से, निगलने में तकलीफ होती है।",
+   "A doctor: बुखार?",
+   "B patient: हां, रात को आता है और डॉक्टर साहब मुझे पेनिसिलिन से एलर्जी है, एक बार इंजेक्शन के बाद सांस रुक गई थी।",
+   "A doctor: अच्छा, टॉन्सिल पे सफ़ेद दाग हैं, बैक्टीरियल टॉन्सिलाइटिस है।",
+   "A doctor: Augmentin 625 सुबह शाम खाने के बाद 5 दिन, Zerodol P दिन में दो बार 3 दिन, गर्म पानी से गरारे करो।",
+   "B patient: कब आना है?",
+   "A doctor: 5 दिन बाद"
+  ]
+ },
+ {
+  "name": "en-dictation",
+  "wrong": [],
+  "seconds": [
+   5.1,
+   2.4,
+   0.9
+  ],
+  "must": [],
+  "look": [
+   "The patient's age (45 years) and gender (male) are missing from the draft."
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning micturition × 4 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No fever, no flank pain",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Diabetes mellitus (8 years)",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h4",
+     "text": "Taking Glycomet GP 1",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "allergy_status": "none",
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "130/84",
+     "unit": "mmHg",
+     "lines": [
+      5
+     ]
+    },
+    {
+     "name": "Pulse",
+     "value": "82",
+     "unit": "/min",
+     "lines": [
+      5
+     ]
+    },
+    {
+     "name": "Sugar",
+     "value": "240",
+     "unit": "mg/dL",
+     "lines": [
+      5
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f5",
+     "text": "Abdomen soft",
+     "lines": [
+      6
+     ]
+    },
+    {
+     "id": "f6",
+     "text": "No tenderness",
+     "lines": [
+      6
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d7",
+     "text": "Lower urinary tract infection (provisional)",
+     "lines": [
+      7
+     ]
+    },
+    {
+     "id": "d8",
+     "text": "Uncontrolled diabetes (provisional)",
+     "lines": [
+      7
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m9",
+     "name": "Nitrofurantoin",
+     "generic": "Nitrofurantoin",
+     "form": "tablet",
+     "strength": "100 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "Tablet Nitrofurantoin 100 mg twice daily after food for 5 days",
+     "lines": [
+      8
+     ]
+    },
+    {
+     "id": "m10",
+     "name": "Glycomet GP",
+     "generic": "Glimepiride + Metformin",
+     "strength": "1",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "before",
+     "duration": "1 month",
+     "action": "continue",
+     "heard": "Glycomet GP 1 twice daily before food for 1 month",
+     "lines": [
+      9
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t11",
+     "text": "Urine routine and culture",
+     "lines": [
+      10
+     ]
+    },
+    {
+     "id": "t12",
+     "text": "HbA1c",
+     "lines": [
+      10
+     ]
+    },
+    {
+     "id": "t13",
+     "text": "Serum creatinine",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v14",
+     "text": "Drink 3 liters of water",
+     "lines": [
+      11
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Review after 5 days with reports",
+    "date": "2027-01-01",
+    "lines": [
+     12
+    ]
+   }
+  },
+  "lines": [
+   "A doctor: 45 year old male, known diabetic for 8 years, came with burning micturition for 4 days.",
+   "A doctor: No fever, no flank pain.",
+   "A doctor: On Glycomet GP 1 twice daily.",
+   "A doctor: No drug allergy.",
+   "A doctor: BP 130/84, pulse 82, random sugar 240.",
+   "A doctor: Abdomen soft, no tenderness.",
+   "A doctor: Impression: Lower urinary tract infection with uncontrolled diabetes.",
+   "A doctor: Tablet Nitrofurantoin 100 mg twice daily after food for 5 days.",
+   "A doctor: Continue Glycomet GP 1 twice daily before food for 1 month.",
+   "A doctor: Urine routine and culture, HbA1c, serum creatinine.",
+   "A doctor: Drink 3 liters of water.",
+   "A doctor: Review after 5 days with reports."
+  ]
+ }
+]

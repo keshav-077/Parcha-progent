@@ -1,0 +1,134 @@
+[
+ {
+  "name": "ta-gastric",
+  "wrong": [],
+  "seconds": [
+   5.9,
+   2.7,
+   5.6
+  ],
+  "must": [],
+  "look": [
+   "Allergies were not discussed",
+   "Gelusil is not in the reference list. Check the spelling",
+   "Amlong: which strength? (2.5, 5, 10 mg)",
+   "Amlong: for how many days?"
+  ],
+  "rx": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Burning sensation in abdomen × 1 week, Worse after food",
+     "lines": [
+      3,
+      4
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No vomiting, no blood in stools",
+     "lines": [
+      5,
+      6,
+      7,
+      8
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Taking Amlong 5 mg",
+     "lines": [
+      10
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d4",
+     "text": "Gastritis (provisional)",
+     "lines": [
+      11
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m5",
+     "name": "Pantoprazole",
+     "generic": "Pantoprazole",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "empty_stomach",
+     "duration": "10 days",
+     "heard": "பான்டோபிரசோல் 40",
+     "lines": [
+      12
+     ]
+    },
+    {
+     "id": "m6",
+     "name": "Gelusil",
+     "form": "syrup",
+     "dose": "10 ml",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "5 days",
+     "heard": "ஜெலுசில் சிரப்",
+     "lines": [
+      13
+     ]
+    },
+    {
+     "id": "m7",
+     "name": "Amlong",
+     "generic": "Amlodipine",
+     "frequency": "OD",
+     "action": "continue",
+     "heard": "பிபி மாத்திரை",
+     "lines": [
+      14
+     ]
+    }
+   ],
+   "advice": [
+    {
+     "id": "v8",
+     "text": "Reduce spicy food and coffee",
+     "lines": [
+      15
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Come back after 10 days if not better",
+    "date": "2027-01-06",
+    "lines": [
+     16
+    ]
+   },
+   "language": "ta"
+  },
+  "lines": [
+   "A doctor: வாங்க உட்கारங்க.",
+   "A doctor: என்ன பிரச்சனை?",
+   "B patient: டாக்டர் ஒரு வாரமா வயிறு எரிச்சல்.",
+   "B patient: சாப்பிட்ட பிறகு அதிகமா இருக்கு.",
+   "A doctor: வாந்தி இருக்கா?",
+   "A doctor: மலத்தில் ரத்தம்?",
+   "B patient: வாந்தி இல்லை.",
+   "B patient: ரத்தமும் இல்லை.",
+   "A doctor: வேற ஏதாவது மாத்திரை சாப்பிடுறீங்களா?",
+   "B patient: பிபிக்கு அம்லோங் 5 தினமும் காலையில சாப்பிடுறேன்.",
+   "A doctor: சரி, கேஸ்ட்ரைடிஸ் மாதிரி இருக்கு.",
+   "A doctor: பான்டோபிரசோல் 40 காலையில் வெறும் வயிற்றில் 10 நாள்.",
+   "A doctor: ஜெலுசில் சிரப் சாப்பிട്ട பிறகு 10 ml மூணு வேளை ஐந்து நாள்.",
+   "A doctor: பிபி மாத்திரையை அப்படியே தொடருங்க.",
+   "A doctor: காரம், காபி குறைங்க.",
+   "A doctor: சரியாகலைன்னா 10 நாள் கழிச்சு வாங்க."
+  ]
+ }
+]
