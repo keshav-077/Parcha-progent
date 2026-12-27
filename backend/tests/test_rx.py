@@ -2,11 +2,12 @@ from datetime import date
 
 import pytest
 from app.providers.speech import _cut_commands, to_lines
+from app.rx import build as build_page
 from app.rx import checks, cover, person, render
 from app.rx.build import build, period_days
 from app.rx.extract import Finding, Node, audit
 from app.rx.formulary import lookup
-from app.rx.schema import HeardPerson, HeardVisit, Line, Medicine, Rx
+from app.rx.schema import HeardPerson, HeardVisit, Item, Line, Medicine, Rx
 from app.rx.translit import sounds_in
 from conftest import Writer
 
@@ -570,3 +571,23 @@ def test_a_relatives_illness_never_replaces_or_hides_the_patients_own():
     new, _ = extra({"conditions": [{"text": "Diabetes", "lines": [1]}]}, *talk, on=father)
     assert [h.text for h in new.history] == ["Diabetes"]
     assert cover.uncovered([Node(text="Has diabetes", lines=[1])], father, lines(*talk))
+
+
+def test_the_same_illness_under_another_name_is_not_added_twice():
+    ln = lines(("doctor", "Any BP or sugar?"), ("patient", "No."), ("patient", "Loose motions since morning"))
+    draft = Rx(complaints=[Item(id="c1", text="No high blood pressure or diabetes", lines=[1, 2]), Item(id="c2", text="Loose motions", lines=[3])])
+    extra = Rx(complaints=[Item(id="c1", text="No hypertension", lines=[1, 2]), Item(id="c2", text="Diarrhoea", lines=[3])])
+    assert not cover.additions(extra, ln, draft)[0].complaints
+    draft.complaints[0].text = "No BP or sugar"
+    extra = Rx(complaints=[Item(id="c1", text="No hypertension (BP), no cough", lines=[1, 2])])
+    assert [x.text for x in cover.additions(extra, ln, draft)[0].complaints] == ["No cough"]
+    assert build_page.small("BP or sugar") == "BP or sugar" and build_page.small("Fever") == "fever" and build_page.small("TB") == "TB"
+    assert cover.stems("High blood sugar") == cover.stems("diabetes") and not cover.stems("BP 130/80 mmHg") & cover.stems("hypertension")
+
+
+@pytest.mark.parametrize("said, dose", [("Dolo 650 twice a day", ""), ("Dolo 650 ek goli subah shaam", "1 tablet"), ("डोलो 650 सुबह एक शाम एक", "1 tablet"), ("Dolo one morning, one night", "1 tablet")])
+def test_one_tablet_is_written_only_if_it_was_said(said, dose):
+    rx, _, _ = draft({"medicines": [{"name": "Dolo", "strength": "650", "dose": "1 tablet", "frequency": "BD", "lines": [1]}]}, ("A", said))
+    assert rx.medicines[0].dose == dose
+    rx, _, _ = draft({"medicines": [{"name": "Dolo", "dose": "2 tablets", "frequency": "BD", "lines": [1]}]}, ("A", said))
+    assert rx.medicines[0].dose == "2 tablets"

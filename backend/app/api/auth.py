@@ -9,7 +9,7 @@ from collections import defaultdict, deque
 from fastapi import HTTPException, Request, Response
 
 from app.config import get_settings
-from app.db.core import new_id, seal, transaction, unseal
+from app.db.core import new_id, pack, seal, transaction, unseal
 from app.db.models import Account, Tenant
 
 COOKIE, CSRF = "parcha", "x-parcha"
@@ -70,14 +70,38 @@ def _email(value: str) -> tuple[str, str]:
     return value, _mac("email:" + value)
 
 
-def claim(tenant_id: str, email: str, password: str) -> None:
+def claim(tenant_id: str, email: str, password: str, new: Tenant | None = None) -> None:
+    """Give a clinic its login. With `new`, clinic and login are made together or not at all."""
     email, digest = _email(email)
     if len(password) < 8:
-        raise HTTPException(400, {"code": "PASSWORD", "message": "Use at least 8 characters."})
+        raise HTTPException(400, {"code": "PASSWORD", "message": "Use at least 8 characters for the password."})
     with transaction() as db:
+        if new and db.get(Account, digest):
+            raise HTTPException(409, {"code": "TAKEN", "message": "This email already has an account. Sign in instead."})
+        if new:
+            db.add(new)
+            db.flush()
         if db.get(Account, digest) or db.query(Account).filter_by(tenant_id=tenant_id).first():
             raise HTTPException(409, {"code": "TAKEN", "message": "This email or clinic already has a login."})
         db.add(Account(email_hash=digest, tenant_id=tenant_id, email=seal(email.encode()), password=_hash(password, secrets.token_bytes(16))))
+
+
+def by_google(sub: str, email: str, name: str) -> str:
+    """The clinic of a Google account, made on first use. An email that already has a password is refused: anyone could have
+    typed that email here before, and would then share this clinic."""
+    email, digest = _email(email)
+    mark = "google:" + _mac("google:" + sub)
+    with transaction() as db:
+        account = db.get(Account, digest)
+        if account:
+            if not hmac.compare_digest(account.password, mark):
+                raise HTTPException(409, {"code": "PASSWORD_ACCOUNT", "message": "This email has a password here. Sign in with it."})
+            return account.tenant_id
+        tenant_id = new_id("clinic")
+        db.add(Tenant(id=tenant_id, profile=pack({"doctor": " ".join(name.split())[:80]})))
+        db.flush()
+        db.add(Account(email_hash=digest, tenant_id=tenant_id, email=seal(email.encode()), password=mark))
+        return tenant_id
 
 
 def login(email: str, password: str) -> str:
@@ -85,6 +109,8 @@ def login(email: str, password: str) -> str:
     limit("login:" + digest, 8, 300)
     with transaction() as db:
         account = db.get(Account, digest)
+        if account and account.password.startswith("google:"):
+            raise HTTPException(401, {"code": "GOOGLE", "message": "This email signs in with Google. Press “Continue with Google”."})
         stored = account.password if account else _hash("x", b"0" * 16)
         ok = hmac.compare_digest(_hash(password, bytes.fromhex(stored.split(":")[0])), stored)
         if not account or not ok:

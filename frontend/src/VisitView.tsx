@@ -22,6 +22,8 @@ interface Props {
   ref: Ref<Handle>; id: string; me: Me; known: Known[]; onBusy: (on: boolean) => void; onChange: () => Promise<unknown>;
   onNext: () => Promise<void>; onClinic: () => void; onGone: () => void; onFinished: (id: string) => void; guarded: boolean; onMicOff: () => void;
   onPrivate: (on: boolean) => void; mic: () => MediaStream | undefined; early: () => Int16Array[]; onCalled: () => void; begin: { current: string | null };
+  /** The tour shows a visit being recorded, with no microphone. */
+  staged: { turns: Turn[]; heard: Spoken } | null;
 }
 const FAILED: Record<string, string> = {
   NO_AUDIO: "The recording was too short to use.",
@@ -30,11 +32,11 @@ const FAILED: Record<string, string> = {
   WRITING_BUSY: "The writing service did not answer for two minutes.",
 };
 
-export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext, onClinic, onGone, onFinished, guarded, onMicOff, onPrivate, onCalled, mic, early, begin }: Props) {
+export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext, onClinic, onGone, onFinished, guarded, onMicOff, onPrivate, onCalled, mic, early, begin, staged }: Props) {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [rx, setRx] = useState<Rx | null>(null);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [micOn, setMicOn] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>(staged?.turns ?? []);
+  const [micOn, setMicOn] = useState(!!staged);
   const [liveOff, setLiveOff] = useState(false);
   const [online, setOnline] = useState(true);
   const [level, setLevel] = useState(0);
@@ -48,13 +50,13 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   const [deaf, setDeaf] = useState(0);
   const [byVoice, setByVoice] = useState(false);
   const [ahead, setAhead] = useState<Early | null>(null);
-  const [spoken, setSpoken] = useState<Spoken>({}); // the patient's details as they are said; saved after Finish, once checked
+  const [spoken, setSpoken] = useState<Spoken>(staged?.heard ?? {}); // the patient's details as they are said; saved after Finish, once checked
   const called = useRef(-1);
   const [writing, setWriting] = useState(false);
   const sound = useRef({ ear: new Loudness(), last: 0, since: 0, tries: 0, busy: false });
   const seen = useRef(new Set<string>()); // additions of the second reading that this page has shown
   const recorder = useRef<Recorder | null>(null);
-  const before = useRef(0);
+  const before = useRef(staged ? 40 : 0);
   const sample = useRef<{ stop: () => void } | null>(null);
   const version = useRef(0);
   const firstSeen = useRef<number | null>(null);

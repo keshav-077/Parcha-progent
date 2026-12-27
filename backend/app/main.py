@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
-from app.api import auth, live, talk, visits
+from app.api import auth, google, live, talk, visits
 from app.api.visits import ApiError
 from app.audio import journal
 from app.config import SAMPLE_RATE, get_settings
@@ -114,6 +114,10 @@ class Login(BaseModel):
     password: str = Field(max_length=200)
 
 
+class SignUp(Login):
+    name: str = Field(min_length=1, max_length=80)
+
+
 class PatientIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     age: float | None = Field(None, ge=0, le=125)
@@ -192,7 +196,9 @@ def open_clinic(request: Request, response: Response):
 def me(clinic: str = Clinic):
     with transaction() as db:
         profile = unpack(db.get(Tenant, clinic).profile)
-    return {"profile": Profile(**profile).model_dump(), "email": auth.email_of(clinic), "languages": render.LANGUAGES}
+        # A clinic that already has visits does not need the tour.
+        toured = bool(db.scalar(select(Event.id).where(Event.tenant_id == clinic, Event.type == "toured").limit(1)) or db.scalar(select(Visit.id).where(Visit.tenant_id == clinic).limit(1)))
+    return {"toured": toured, "profile": Profile(**profile).model_dump(), "email": auth.email_of(clinic), "languages": render.LANGUAGES}
 
 
 @app.put("/v1/me")
@@ -206,6 +212,32 @@ def save_profile(body: Profile, clinic: str = Clinic):
 def account(body: Login, clinic: str = Clinic):
     auth.claim(clinic, body.email, body.password)
     return me(clinic)
+
+
+@app.post("/v1/signup")
+def signup(body: SignUp, request: Request, response: Response):
+    if request.headers.get(auth.CSRF) != "1":
+        raise ApiError(403, "CSRF", "Reload the page and try again.")
+    auth.limit("open:" + (request.client.host if request.client else "?"), 40, 3600)
+    name = " ".join(body.name.split())
+    if not name:
+        raise ApiError(400, "NAME", "Please enter your name.")
+    tenant = new_id("clinic")
+    auth.claim(tenant, body.email, body.password, Tenant(id=tenant, profile=pack(Profile(doctor=name).model_dump())))
+    auth.write(response, tenant)
+    return me(tenant)
+
+
+app.include_router(google.router)
+
+
+@app.post("/v1/toured")
+def toured(clinic: str = Clinic):
+    """The tour for new users was finished or skipped: do not start it by itself again, on any device."""
+    with transaction() as db:
+        if not db.scalar(select(Event.id).where(Event.tenant_id == clinic, Event.type == "toured").limit(1)):
+            db.add(Event(tenant_id=clinic, type="toured"))
+    return {"ok": True}
 
 
 @app.post("/v1/login")

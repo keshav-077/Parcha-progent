@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+    # "Continue with Google" is shown only when both are set.
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
     # provider:model, tried in order. The second look uses a different maker's model on purpose.
     extract_route: str = (

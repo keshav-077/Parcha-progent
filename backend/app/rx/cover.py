@@ -22,8 +22,18 @@ NO = re.compile(r"(?i)^(no|not|nope|nah|never|none|nothing|nahi|nahin|ledu|illa|
 READABLE = re.compile(r"^[\x00-\u024f\u0900-\u097f\u0c00-\u0c7f\u2000-\u206f\s]*$")  # scripts whose number words we know
 
 
+SAME = [(re.compile(rf"\b(?:{a})\b"), b) for a, b in (  # one illness, two names. Only true synonyms: a wrong pair would hide a fact
+    (r"(?:high|raised|elevated) (?:blood pressure|bp)", "hypertension"), (r"high (?:blood )?sugar", "diabetes"), (r"heart attacks?", "myocardial infarction"),
+    (r"shortness of breath|breathlessness|(?:difficulty|trouble) (?:in )?breathing|breathing difficulty|dyspnea", "dyspnoea"), (r"loose (?:motions?|stools?)|diarrhea", "diarrhoea"))]
+
+
 def stems(text: str) -> set[str]:
-    return {w[:5] for w in re.findall(r"[a-z]{3,}", text.lower()) if w not in EMPTY} | {f"{float(n):g}" for n in re.findall(r"\d+(?:\.\d+)?", text)}
+    denied, text = _denies(text), text.lower()
+    if denied:  # "No BP or sugar" is about the illnesses, not about a reading
+        text = re.sub(r"\b(?:bp|blood pressure)\b", "hypertension", re.sub(r"\b(?:high|raised) (?=bp|blood pressure)", "", re.sub(r"\b(?:high )?(?:blood )?sugar\b", "diabetes", text)))
+    for other, usual in SAME:
+        text = other.sub(usual, text)
+    return {w[:5] for w in re.findall(r"[a-z]{3,}", text) if w not in EMPTY} | {f"{float(n):g}" for n in re.findall(r"\d+(?:\.\d+)?", text)}
 
 
 def _denies(text: str) -> bool:
@@ -135,7 +145,7 @@ def additions(extra: Rx, lines: list[Line], *pages: Rx) -> tuple[Rx, list[Findin
     for name in LISTS:
         for x in getattr(extra, name):
             if name == "complaints" and x.text.startswith("No "):  # several denials share one line
-                kept = [t for t in re.split(r", no ", x.text[3:]) if not any(_denies(h) and stems(t) <= stems(h) for h in have)]
+                kept = [t for t in re.split(r", no ", x.text[3:]) if not any(_denies(h) and stems("No " + t) <= stems(h) for h in have)]
                 if not kept:
                     continue
                 x = x.model_copy(update={"text": "No " + ", no ".join(kept)})

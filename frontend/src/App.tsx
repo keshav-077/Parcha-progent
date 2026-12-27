@@ -1,4 +1,4 @@
-import { Check, CircleAlert, FileDown, LoaderCircle, Mic, Pause, Plus, Settings2 } from "lucide-react";
+import { Check, CircleAlert, FileDown, LoaderCircle, LogOut, Mic, Pause, PlayCircle, Plus, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { about, ApiError, get, post, put, walkIn, type Command, type Known, type Me, type Row, type State, type Visit } from "./api";
 import { ready, yes } from "./chime";
@@ -6,6 +6,7 @@ import Clinic from "./Clinic";
 import { Ears, type Do, type EarState } from "./ears";
 import NewPatient from "./NewPatient";
 import Scribe from "./Scribe";
+import SignIn from "./SignIn";
 import VisitView, { type Handle } from "./VisitView";
 
 const MARK: Record<State, [React.ReactNode, string]> = {
@@ -18,8 +19,42 @@ const MANNER = "scribe-voice";
 const WANTED = "hands-free"; // the doctor turned "Hey Scribe" on, on this device
 const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{M} ]/gu, "").trim()); return x === y || x.split(" ")[0] === y || y.split(" ")[0] === x; };
 
+type Tour = typeof import("./Guide");
+
+/** Signed out: the sign-in page. Otherwise the app, the first time with the tour on top of it. */
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
+  const [out, setOut] = useState(false);
+  const [error, setError] = useState("");
+  const [tour, setTour] = useState<Tour | null>(null);
+  const [turn, setTurn] = useState(0); // another clinic was opened, or the tour began or ended: start afresh
+
+  const guide = useCallback(async () => {
+    try { const t = await import("./Guide"); t.begin(); setTour(t); } catch { /* the app works without it */ }
+    setTurn((n) => n + 1);
+  }, []);
+  const enter = useCallback(async (m: Me) => { if (m.toured) setTurn((n) => n + 1); else await guide(); setMe(m); setOut(false); }, [guide]);
+  const look = useCallback(() => {
+    setError("");
+    get<Me>("/v1/me").then(enter).catch((e) => { if (e instanceof ApiError && e.status === 401) setOut(true); else setError(e.message); });
+  }, [enter]);
+  useEffect(look, [look]);
+  const leave = useCallback(() => { setMe(null); setOut(true); }, []);
+  const done = useCallback(() => {
+    tour?.end();
+    setTour(null);
+    setTurn((n) => n + 1);
+    void post("/v1/toured").catch(() => undefined);
+  }, [tour]);
+
+  if (out) return <SignIn onIn={(m) => void enter(m)} />;
+  if (!me) return <div className="boot">{error ? <><p role="alert">{error}</p><button onClick={look}>Try again</button></> : "Opening your clinic…"}</div>;
+  return <Desk key={turn} opened={me} tour={tour} onMe={setMe} onTour={() => void guide()} onToured={done} onSwitch={look} onOut={leave} />;
+}
+
+function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opened: Me; tour: Tour | null; onMe: (m: Me) => void; onTour: () => void; onToured: () => void; onSwitch: () => void; onOut: () => void }) {
+  const [me, keep] = useState(opened);
+  const setMe = useCallback((m: Me) => { keep(m); onMe(m); }, [onMe]);
   const [known, setKnown] = useState<Known[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -59,14 +94,13 @@ export default function App() {
       setError("");
       return day.visits;
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof ApiError && e.status === 401) onOut(); else setError((e as Error).message);
       return [];
     }
-  }, []);
+  }, [onOut]);
 
   const load = useCallback(async () => {
     try {
-      setMe(await post<Me>("/v1/open"));
       setKnown(await get<Known[]>("/v1/medicines"));
       const list = await refresh();
       if (first.current) {
@@ -110,10 +144,17 @@ export default function App() {
   useEffect(() => { // on again after a reload, if the browser still allows it
     let asked = false;
     try { asked = localStorage.getItem(WANTED) === "1"; } catch { /* off */ }
-    if (asked) void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => { if (p.state === "granted") hearing(true); }).catch(() => undefined);
+    if (asked && !tour) void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => { if (p.state === "granted") hearing(true); }).catch(() => undefined);
     const e = ears.current;
     return () => e.off();
-  }, [hearing]);
+  }, [hearing, tour]);
+  async function signOut() {
+    if (busy && !window.confirm("The microphone is on. Stop this recording and sign out?")) return;
+    if (!me.email && !window.confirm("This clinic has no login, so it cannot be opened again after you sign out. To keep it, press Cancel and create a login under “Clinic and letterhead”.")) return;
+    if (busy) visit.current?.pause();
+    hearing(false);
+    await post("/v1/logout").then(onOut).catch((e) => setError(e.message));
+  }
   useEffect(() => { ears.current.recording = busy; }, [busy]);
   useEffect(() => { place.current = open ?? ""; }, [open]);
   changed.current = () => { void refresh(); void visit.current?.reload(); };
@@ -182,17 +223,18 @@ export default function App() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.altKey && e.code === "KeyN") { e.preventDefault(); go(null); }
+      if (e.altKey && e.code === "KeyN" && !tour) { e.preventDefault(); go(null); }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [go]);
+  }, [go, tour]);
+  const show = useCallback((id: string | null) => { first.current = false; setOpen(id); void refresh(); }, [refresh]);
 
-  if (!me) return <p className="boot">{error || "Opening your clinic…"}</p>;
   const signed = rows.filter((r) => r.state === "signed").length;
 
   return (
-    <div className="desk">
+    <>
+    <div className="desk" inert={!!tour}>
       <aside className="rail noprint">
         <div className="brand"><img src="/icon.svg" alt="" width={34} height={34} /><div><b>Parcha</b><small>{me.profile.clinic || "Your clinic"}</small></div></div>
         <button className="ink" onClick={() => go(null)}><Plus size={18} /> New patient <kbd>Alt N</kbd></button>
@@ -211,7 +253,9 @@ export default function App() {
         {!rows.length && <p className="quiet">Patients you add today appear here.</p>}
         <div className="rail-foot">
           {signed > 0 && <a href="/v1/day.csv" download><FileDown size={16} /> Today's register</a>}
-          <button className="plain" onClick={() => setClinic(true)}><Settings2 size={16} /> Clinic and letterhead</button>
+          <button className="plain letter" onClick={() => setClinic(true)}><Settings2 size={16} /> Clinic and letterhead</button>
+          <button className="plain again" onClick={onTour} disabled={busy}><PlayCircle size={16} /> Take the tour</button>
+          <button className="plain" onClick={() => void signOut()}><LogOut size={16} /> Sign out{me.email && <small title={me.email}>{me.email}</small>}</button>
         </div>
       </aside>
 
@@ -220,12 +264,14 @@ export default function App() {
         {error && <p className="note bad noprint" role="alert">{error}</p>}
         {open ? (
           <VisitView key={open} ref={visit} id={open} me={me} known={known} onBusy={setBusy} onChange={refresh} onNext={next}
-            onFinished={onFinished} guarded={asleep && ear !== "off"} onMicOff={() => hearing(false)} onPrivate={goPrivate} onCalled={() => ears.current.wake(15, true)} mic={mic} early={early} begin={begin} onClinic={() => setClinic(true)} onGone={() => { setOpen(null); void refresh(); }} />
+            onFinished={onFinished} guarded={asleep && ear !== "off"} onMicOff={() => hearing(false)} onPrivate={goPrivate} onCalled={() => ears.current.wake(15, true)} mic={mic} early={early} begin={begin} staged={open === "tour-recording" ? tour : null} onClinic={() => setClinic(true)} onGone={() => { setOpen(null); void refresh(); }} />
         ) : (
           <NewPatient first={!rows.length} spoken={heard?.action === "next" || heard?.action === "start" ? heard.patient : undefined} ears={ear !== "off"} onEars={() => hearing(true)} onAdded={(v: Visit) => { setOpen(v.id); void refresh(); }} />
         )}
       </main>
-      {clinic && <Clinic me={me} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={() => { setClinic(false); setOpen(null); first.current = true; void load(); }} />}
+      {clinic && <Clinic me={me} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={onSwitch} />}
     </div>
+    {tour && <tour.default onPlace={show} onDone={onToured} />}
+    </>
   );
 }

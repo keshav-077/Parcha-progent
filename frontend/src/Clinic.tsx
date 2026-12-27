@@ -29,9 +29,9 @@ export default function Clinic({ me, onSaved, onClose, onSwitch }: { me: Me; onS
       </form>
       <section>
         <h2>Use this clinic on another device</h2>
-        {me.email ? <p>Signed in as {me.email}. <button className="link" onClick={() => run(async () => { await post("/v1/logout"); onSwitch(); })}>Sign out</button></p> : (
+        {me.email ? <p>Signed in as {me.email}. Use the same email and password there.</p> : (
           <>
-            <p>This clinic lives in this browser. Create a login so you can open it anywhere.</p>
+            <p>This clinic lives only in this browser. Create a login so you can open it anywhere.</p>
             <div className="row"><button onClick={() => setMode("claim")} aria-pressed={mode === "claim"}>Create a login</button><button onClick={() => setMode("login")} aria-pressed={mode === "login"}>I already have one</button></div>
           </>)}
         {mode && !me.email && (

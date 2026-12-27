@@ -29,7 +29,7 @@ export interface Profile {
   doctor: string; degree: string; reg_no: string; clinic: string; address: string; phone: string; hours: string;
   capitals: boolean; print_patient_copy: boolean;
 }
-export interface Me { profile: Profile; email: string | null; languages: Record<string, string> }
+export interface Me { toured: boolean; profile: Profile; email: string | null; languages: Record<string, string> }
 export interface Known { name: string; generic: string; strengths: string[] }
 export interface Copy {
   language: string; label: string; translated: boolean; words: Record<string, string>; message: string; follow_up: string; date: string;
@@ -41,7 +41,11 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 
+/** During the tour the app is shown an example instead of asking the server. */
+export const pretend: { current: ((method: string, url: string) => unknown) | null } = { current: null };
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (pretend.current) return pretend.current(method, url) as T;
   const headers: Record<string, string> = { "x-parcha": "1" };
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;

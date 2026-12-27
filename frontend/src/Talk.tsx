@@ -2,7 +2,7 @@ import { Eraser, FileAudio, Keyboard, Mic, MicOff, PenLine, Play, Square } from 
 import { useEffect, useRef, useState } from "react";
 import { clock, niceDate, type Visit } from "./api";
 
-export interface Turn { key: string; text: string; done: boolean; at: number }
+export interface Turn { key: string; text: string; done: boolean; at: number; english?: string }
 interface Props {
   visit: Visit; micOn: boolean; turns: Turn[]; liveOff: boolean; deaf: boolean; online: boolean; seconds: number; level: number; silent: boolean; busy: boolean;
   onStart: () => void; onPause: () => void; onFinish: (next: boolean) => void; onUpload: (f: File) => void; onText: (t: string) => void;
@@ -93,7 +93,7 @@ export default function Talk(p: Props) {
       <div className="feed" ref={feed} role="log" aria-live="off" aria-label="What is being said" tabIndex={0}
         onScroll={(e) => { const el = e.currentTarget; setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 40); }}>
         {!p.turns.length && <p className="quiet">{p.liveOff ? "Live words are not available right now. Everything is still being recorded." : "Listening. Words appear here as you speak."}</p>}
-        {p.turns.map((t) => <p key={t.key} className={t.done ? "" : "now"}>{t.text}</p>)}
+        {p.turns.map((t) => <p key={t.key} className={t.done ? "" : "now"}>{t.text}{t.english && <small>{t.english}</small>}</p>)}
         {p.liveOff && p.turns.length > 0 && <p className="quiet">Live words stopped, but everything is still being recorded.</p>}
       </div>
       {p.unsure && <div className="ask" role="alertdialog" aria-label="Go private?">

@@ -263,3 +263,10 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - `infra/aws.yaml`, `deploy.sh`, `destroy.sh`. Two Fargate copies, RDS, CloudFront. No NAT gateway (it would cost more than the app): app copies sit in public subnets but accept only the balancer.
 - Tested with two copies behind one balancer: crashing the copy that held a live recording lost 0 seconds.
 - Several copies start at once, so `init_db` takes a Postgres advisory lock. Flood limits are counted per copy.
+
+## 14. Sign-in page and tour, 27 December 2026
+
+- Decided by the user: an account or "Try it without an account", Google sign-in, and a tour for every new user. A first version with its own screens was refused: the tour must be the app itself, with a box around each element and an explanation.
+- `App.tsx` is a gate (`SignIn`, then `Desk`, with `Guide` on top the first time). A clinic that already has visits does not get the tour. "Seen" is an `Event`, so the live database needed no change.
+- Google: server-side code flow (`api/google.py`). An email that already has a password is refused, or whoever typed that email first would share its real owner's clinic.
+- Found while making it: the second reading added "No hypertension" beside "No high blood pressure or diabetes" (`cover.stems` now knows a few true synonyms), and the model wrote "1 tablet" that nobody said (`build.ONE`).

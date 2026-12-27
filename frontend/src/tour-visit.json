@@ -1,0 +1,1519 @@
+{
+ "english": [
+  "Come, sit.",
+  "Tell me your name and age.",
+  "My name is Ravi Kumar, I am 45.",
+  "What is the problem?",
+  "My throat has hurt a lot for 5 days, and I get fever at night.",
+  "Any BP or sugar?",
+  "No.",
+  "Do you smoke?",
+  "Yes, five a day.",
+  "Allergic to any medicine?",
+  "Yes, to penicillin. Once I stopped breathing after an injection.",
+  "Temperature is 101, white patches on the tonsils, it is bacterial tonsillitis.",
+  "Augmentin 625, morning and evening after food, 5 days.",
+  "Dolo 650, three times a day after food, 3 days.",
+  "Pan, every morning on an empty stomach, 5 days.",
+  "Gargle with warm water, come back after 5 days.",
+  "All right, doctor."
+ ],
+ "known": [
+  {
+   "name": "Augmentin",
+   "generic": "Amoxicillin + Clavulanic acid",
+   "strengths": []
+  },
+  {
+   "name": "Azithral",
+   "generic": "Azithromycin",
+   "strengths": [
+    "100 mg",
+    "200 mg",
+    "250 mg",
+    "500 mg"
+   ]
+  },
+  {
+   "name": "Dolo",
+   "generic": "Paracetamol",
+   "strengths": [
+    "125 mg",
+    "250 mg",
+    "500 mg",
+    "650 mg",
+    "1000 mg"
+   ]
+  },
+  {
+   "name": "Pan",
+   "generic": "Pantoprazole",
+   "strengths": [
+    "20 mg",
+    "40 mg"
+   ]
+  }
+ ],
+ "seconds": 15.8,
+ "shots": {
+  "draft": {
+   "id": "v_HEudOoSGpTqwTFRm",
+   "token": 1,
+   "state": "ready",
+   "patient": {
+    "id": "p_xm1j-N4UOLuEkiJs",
+    "age": 45.0,
+    "name": "Ravi Kumar",
+    "no_recording": false,
+    "phone": "",
+    "sex": ""
+   },
+   "finished_at": 1798375120.42077,
+   "ready_at": 1798375133.333638,
+   "signed_at": null,
+   "created_at": 1798375120.36342,
+   "error": null,
+   "version": 1,
+   "checking": false,
+   "source": "upload",
+   "epoch": 1,
+   "rx": {
+    "complaints": [
+     {
+      "id": "c1",
+      "text": "Severe throat pain × 5 days",
+      "lines": [
+       5
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     },
+     {
+      "id": "c2",
+      "text": "Fever, at night",
+      "lines": [
+       5
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     },
+     {
+      "id": "c3",
+      "text": "No BP, no sugar",
+      "lines": [
+       6,
+       7
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "history": [
+     {
+      "id": "h4",
+      "text": "Smokes 5 cigarettes a day",
+      "lines": [
+       9
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": true
+     }
+    ],
+    "allergies": [
+     {
+      "id": "a5",
+      "text": "Penicillin",
+      "lines": [
+       11
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false,
+      "reaction": "breathing stopped"
+     }
+    ],
+    "allergy_status": "known",
+    "vitals": [
+     {
+      "name": "Temp",
+      "value": "101",
+      "unit": "°F",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false
+     }
+    ],
+    "findings": [
+     {
+      "id": "f6",
+      "text": "White spots on tonsils",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "diagnosis": [
+     {
+      "id": "d7",
+      "text": "Bacterial tonsillitis (provisional)",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "medicines": [
+     {
+      "id": "m8",
+      "name": "Augmentin",
+      "generic": "Amoxicillin + Clavulanic acid",
+      "form": "",
+      "strength": "625",
+      "dose": "",
+      "frequency": "BD",
+      "pattern": "1-0-1",
+      "food": "after",
+      "duration": "5 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [
+       13
+      ],
+      "by": "heard"
+     },
+     {
+      "id": "m9",
+      "name": "Dolo",
+      "generic": "Paracetamol",
+      "form": "",
+      "strength": "650 mg",
+      "dose": "",
+      "frequency": "TDS",
+      "pattern": "1-1-1",
+      "food": "after",
+      "duration": "3 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [
+       14
+      ],
+      "by": "heard"
+     },
+     {
+      "id": "m10",
+      "name": "Pan",
+      "generic": "Pantoprazole",
+      "form": "",
+      "strength": "",
+      "dose": "",
+      "frequency": "OD",
+      "pattern": "1-0-0",
+      "food": "empty_stomach",
+      "duration": "5 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [
+       15
+      ],
+      "by": "heard"
+     }
+    ],
+    "tests": [],
+    "advice": [
+     {
+      "id": "v11",
+      "text": "Gargle with warm water",
+      "lines": [
+       16
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "follow_up": {
+     "text": "Show me after 5 days",
+     "date": "2027-01-01",
+     "lines": [
+      16
+     ],
+     "by": "heard"
+    },
+    "language": "hi"
+   },
+   "ok": [],
+   "checks": [
+    {
+     "id": "allergy:m8:8058b89a",
+     "level": "must",
+     "target": "m8",
+     "field": "name",
+     "message": "ALLERGY: Penicillin. Augmentin is Amoxicillin + Clavulanic acid",
+     "lines": [
+      11,
+      13
+     ],
+     "choices": [],
+     "can_confirm": true
+    },
+    {
+     "id": "strength:m10:bd2bd821",
+     "level": "must",
+     "target": "m10",
+     "field": "strength",
+     "message": "Pan: which strength? (20, 40 mg)",
+     "lines": [
+      15
+     ],
+     "choices": [],
+     "can_confirm": true
+    }
+   ],
+   "lines": [
+    {
+     "end": 1.3,
+     "left_out": "",
+     "n": 1,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 0.38,
+     "text": "आइए, बैठिए।"
+    },
+    {
+     "end": 3.1,
+     "left_out": "",
+     "n": 2,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 1.3,
+     "text": "आपका नाम और उम्र बताइए।"
+    },
+    {
+     "end": 5.94,
+     "left_out": "",
+     "n": 3,
+     "role": "patient",
+     "speaker": "B",
+     "start": 3.1,
+     "text": "मेरा नाम रवि कुमार है, उम्र 45 साल।"
+    },
+    {
+     "end": 7.42,
+     "left_out": "",
+     "n": 4,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 5.94,
+     "text": "क्या तकलीफ है?"
+    },
+    {
+     "end": 10.74,
+     "left_out": "",
+     "n": 5,
+     "role": "patient",
+     "speaker": "B",
+     "start": 7.42,
+     "text": "गले में बहुत दर्द है 5 दिन से, रात को बुखार भी आता है।"
+    },
+    {
+     "end": 12.82,
+     "left_out": "",
+     "n": 6,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 11.42,
+     "text": "बीपी या शुगर है?"
+    },
+    {
+     "end": 13.66,
+     "left_out": "",
+     "n": 7,
+     "role": "patient",
+     "speaker": "B",
+     "start": 12.82,
+     "text": "नहीं।"
+    },
+    {
+     "end": 14.9,
+     "left_out": "",
+     "n": 8,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 13.66,
+     "text": "सिगरेट पीते हैं?"
+    },
+    {
+     "end": 16.7,
+     "left_out": "",
+     "n": 9,
+     "role": "patient",
+     "speaker": "B",
+     "start": 14.9,
+     "text": "हां, दिन में पांच।"
+    },
+    {
+     "end": 18.14,
+     "left_out": "",
+     "n": 10,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 16.7,
+     "text": "किसी दवाई से एलर्जी?"
+    },
+    {
+     "end": 21.42,
+     "left_out": "",
+     "n": 11,
+     "role": "patient",
+     "speaker": "B",
+     "start": 18.14,
+     "text": "हां, पेनिसिलिन से, एक बार इंजेक्शन के बाद सांस रुक गई थी।"
+    },
+    {
+     "end": 26.58,
+     "left_out": "",
+     "n": 12,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 22.0,
+     "text": "टेंपरेचर 101 है, टॉन्सिल पे सफेद दाग हैं, बैक्टीरियल टॉन्सिलitis है।"
+    },
+    {
+     "end": 30.42,
+     "left_out": "",
+     "n": 13,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 26.58,
+     "text": "Augmenting 625 सुबह शाम खाने के बाद 5 दिन।"
+    },
+    {
+     "end": 33.46,
+     "left_out": "",
+     "n": 14,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 30.42,
+     "text": "Dolo 650 दिन में तीन बार खाने के बाद 3 दिन।"
+    },
+    {
+     "end": 36.54,
+     "left_out": "",
+     "n": 15,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 34.02,
+     "text": "Pan रोज सुबह खाली पेट 5 दिन।"
+    },
+    {
+     "end": 39.18,
+     "left_out": "",
+     "n": 16,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 36.54,
+     "text": "गर्म पानी से गरारे कीजिए, 5 दिन बाद दिखाइए।"
+    },
+    {
+     "end": 39.9,
+     "left_out": "",
+     "n": 17,
+     "role": "patient",
+     "speaker": "B",
+     "start": 39.18,
+     "text": "ठीक है डॉक्टर साहब।"
+    }
+   ],
+   "worries": [],
+   "last": null,
+   "step": null,
+   "grew": [],
+   "second_look": "done",
+   "filled": [
+    "age",
+    "name"
+   ],
+   "added": 0,
+   "late": 0,
+   "two_patients": false,
+   "lost": 0.0,
+   "pauses": 0,
+   "has_audio": true,
+   "signed_number": 0
+  },
+  "signed": {
+   "id": "v_HEudOoSGpTqwTFRm",
+   "token": 1,
+   "state": "signed",
+   "patient": {
+    "id": "p_xm1j-N4UOLuEkiJs",
+    "age": 45.0,
+    "name": "Ravi Kumar",
+    "no_recording": false,
+    "phone": "",
+    "sex": ""
+   },
+   "finished_at": 1798375120.42077,
+   "ready_at": 1798375133.333638,
+   "signed_at": 1798375137.502102,
+   "created_at": 1798375120.36342,
+   "error": null,
+   "version": 5,
+   "checking": false,
+   "source": "upload",
+   "epoch": 1,
+   "rx": {
+    "complaints": [
+     {
+      "id": "c1",
+      "text": "Severe throat pain × 5 days",
+      "lines": [
+       5
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     },
+     {
+      "id": "c2",
+      "text": "Fever, at night",
+      "lines": [
+       5
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     },
+     {
+      "id": "c3",
+      "text": "No BP, no sugar",
+      "lines": [
+       6,
+       7
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "history": [
+     {
+      "id": "h4",
+      "text": "Smokes 5 cigarettes a day",
+      "lines": [
+       9
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": true
+     }
+    ],
+    "allergies": [
+     {
+      "id": "a5",
+      "text": "Penicillin",
+      "lines": [
+       11
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false,
+      "reaction": "breathing stopped"
+     }
+    ],
+    "allergy_status": "known",
+    "vitals": [
+     {
+      "name": "Temp",
+      "value": "101",
+      "unit": "°F",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false
+     }
+    ],
+    "findings": [
+     {
+      "id": "f6",
+      "text": "White spots on tonsils",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "diagnosis": [
+     {
+      "id": "d7",
+      "text": "Bacterial tonsillitis (provisional)",
+      "lines": [
+       12
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "medicines": [
+     {
+      "id": "m9",
+      "name": "Dolo",
+      "generic": "Paracetamol",
+      "form": "",
+      "strength": "650 mg",
+      "dose": "",
+      "frequency": "TDS",
+      "pattern": "1-1-1",
+      "food": "after",
+      "duration": "3 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [
+       14
+      ],
+      "by": "heard"
+     },
+     {
+      "id": "m10",
+      "name": "Pan",
+      "generic": "Pantoprazole",
+      "form": "",
+      "strength": "40 mg",
+      "dose": "",
+      "frequency": "OD",
+      "pattern": "1-0-0",
+      "food": "empty_stomach",
+      "duration": "5 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [
+       15
+      ],
+      "by": "doctor"
+     },
+     {
+      "id": "e1",
+      "name": "Azithral",
+      "generic": "Azithromycin",
+      "form": "",
+      "strength": "500 mg",
+      "dose": "",
+      "frequency": "OD",
+      "pattern": "1-0-0",
+      "food": "after",
+      "duration": "3 days",
+      "note": "",
+      "action": "new",
+      "heard": "",
+      "held": false,
+      "added": false,
+      "lines": [],
+      "by": "doctor"
+     }
+    ],
+    "tests": [],
+    "advice": [
+     {
+      "id": "v11",
+      "text": "Gargle with warm water",
+      "lines": [
+       16
+      ],
+      "by": "heard",
+      "held": false,
+      "added": false,
+      "quiet": false
+     }
+    ],
+    "follow_up": {
+     "text": "Show me after 5 days",
+     "date": "2027-01-01",
+     "lines": [
+      16
+     ],
+     "by": "heard"
+    },
+    "language": "hi"
+   },
+   "ok": [],
+   "checks": [],
+   "lines": [
+    {
+     "end": 1.3,
+     "left_out": "",
+     "n": 1,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 0.38,
+     "text": "आइए, बैठिए।"
+    },
+    {
+     "end": 3.1,
+     "left_out": "",
+     "n": 2,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 1.3,
+     "text": "आपका नाम और उम्र बताइए।"
+    },
+    {
+     "end": 5.94,
+     "left_out": "",
+     "n": 3,
+     "role": "patient",
+     "speaker": "B",
+     "start": 3.1,
+     "text": "मेरा नाम रवि कुमार है, उम्र 45 साल।"
+    },
+    {
+     "end": 7.42,
+     "left_out": "",
+     "n": 4,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 5.94,
+     "text": "क्या तकलीफ है?"
+    },
+    {
+     "end": 10.74,
+     "left_out": "",
+     "n": 5,
+     "role": "patient",
+     "speaker": "B",
+     "start": 7.42,
+     "text": "गले में बहुत दर्द है 5 दिन से, रात को बुखार भी आता है।"
+    },
+    {
+     "end": 12.82,
+     "left_out": "",
+     "n": 6,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 11.42,
+     "text": "बीपी या शुगर है?"
+    },
+    {
+     "end": 13.66,
+     "left_out": "",
+     "n": 7,
+     "role": "patient",
+     "speaker": "B",
+     "start": 12.82,
+     "text": "नहीं।"
+    },
+    {
+     "end": 14.9,
+     "left_out": "",
+     "n": 8,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 13.66,
+     "text": "सिगरेट पीते हैं?"
+    },
+    {
+     "end": 16.7,
+     "left_out": "",
+     "n": 9,
+     "role": "patient",
+     "speaker": "B",
+     "start": 14.9,
+     "text": "हां, दिन में पांच।"
+    },
+    {
+     "end": 18.14,
+     "left_out": "",
+     "n": 10,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 16.7,
+     "text": "किसी दवाई से एलर्जी?"
+    },
+    {
+     "end": 21.42,
+     "left_out": "",
+     "n": 11,
+     "role": "patient",
+     "speaker": "B",
+     "start": 18.14,
+     "text": "हां, पेनिसिलिन से, एक बार इंजेक्शन के बाद सांस रुक गई थी।"
+    },
+    {
+     "end": 26.58,
+     "left_out": "",
+     "n": 12,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 22.0,
+     "text": "टेंपरेचर 101 है, टॉन्सिल पे सफेद दाग हैं, बैक्टीरियल टॉन्सिलitis है।"
+    },
+    {
+     "end": 30.42,
+     "left_out": "",
+     "n": 13,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 26.58,
+     "text": "Augmenting 625 सुबह शाम खाने के बाद 5 दिन।"
+    },
+    {
+     "end": 33.46,
+     "left_out": "",
+     "n": 14,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 30.42,
+     "text": "Dolo 650 दिन में तीन बार खाने के बाद 3 दिन।"
+    },
+    {
+     "end": 36.54,
+     "left_out": "",
+     "n": 15,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 34.02,
+     "text": "Pan रोज सुबह खाली पेट 5 दिन।"
+    },
+    {
+     "end": 39.18,
+     "left_out": "",
+     "n": 16,
+     "role": "doctor",
+     "speaker": "A",
+     "start": 36.54,
+     "text": "गर्म पानी से गरारे कीजिए, 5 दिन बाद दिखाइए।"
+    },
+    {
+     "end": 39.9,
+     "left_out": "",
+     "n": 17,
+     "role": "patient",
+     "speaker": "B",
+     "start": 39.18,
+     "text": "ठीक है डॉक्टर साहब।"
+    }
+   ],
+   "worries": [],
+   "last": null,
+   "step": null,
+   "grew": [],
+   "second_look": "done",
+   "filled": [
+    "age",
+    "name"
+   ],
+   "added": 0,
+   "late": 0,
+   "two_patients": false,
+   "lost": 0.0,
+   "pauses": 0,
+   "has_audio": true,
+   "signed_number": 1
+  }
+ },
+ "copies": {
+  "en": {
+   "language": "en",
+   "label": "English",
+   "translated": true,
+   "words": {
+    "morning": "Morning",
+    "noon": "Afternoon",
+    "evening": "Evening",
+    "night": "Night",
+    "before": "before food",
+    "after": "after food",
+    "with": "with food",
+    "empty_stomach": "on an empty stomach",
+    "days": "{n} days",
+    "weeks": "{n} weeks",
+    "months": "{n} months",
+    "SOS": "only when needed",
+    "STAT": "one dose now",
+    "times": "{n} time(s) a day",
+    "WEEKLY": "once a week",
+    "ALTERNATE_DAYS": "every other day",
+    "stop": "STOP this medicine",
+    "tests": "Tests",
+    "advice": "Advice",
+    "come_back": "Come back",
+    "medicines": "Medicines",
+    "doubt": "If anything is unclear, ask the doctor or the pharmacist."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "Morning": "1",
+      "Afternoon": "1",
+      "Night": "1"
+     },
+     "how": "after food",
+     "days": "3 days",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "Morning": "1"
+     },
+     "how": "on an empty stomach",
+     "days": "5 days",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "Morning": "1"
+     },
+     "how": "after food",
+     "days": "3 days",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "Gargle with warm water"
+   ],
+   "follow_up": "Show me after 5 days",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*Medicines*\n1. *Dolo 650 mg*\n   Morning 1, Afternoon 1, Night 1\n   after food\n   3 days\n2. *Pan 40 mg*\n   Morning 1\n   on an empty stomach\n   5 days\n3. *Azithral 500 mg*\n   Morning 1\n   after food\n   3 days\n\n*Advice*\n• Gargle with warm water\n\n*Come back*: Show me after 5 days (2027-01-01)"
+  },
+  "hi": {
+   "language": "hi",
+   "label": "हिन्दी",
+   "translated": true,
+   "words": {
+    "morning": "सुबह",
+    "noon": "दोपहर",
+    "evening": "शाम",
+    "night": "रात",
+    "before": "खाने से पहले",
+    "after": "खाने के बाद",
+    "with": "खाने के साथ",
+    "empty_stomach": "खाली पेट",
+    "days": "{n} दिन",
+    "weeks": "{n} हफ़्ते",
+    "months": "{n} महीने",
+    "SOS": "सिर्फ़ ज़रूरत पड़ने पर",
+    "STAT": "एक खुराक अभी",
+    "times": "दिन में {n} बार",
+    "WEEKLY": "हफ़्ते में एक बार",
+    "ALTERNATE_DAYS": "एक दिन छोड़कर",
+    "stop": "यह दवा बंद करें",
+    "tests": "जाँच",
+    "advice": "सलाह",
+    "come_back": "दोबारा कब आएँ",
+    "medicines": "दवाइयाँ",
+    "doubt": "कुछ समझ न आए तो डॉक्टर या दवा दुकानदार से पूछें।"
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "सुबह": "1",
+      "दोपहर": "1",
+      "रात": "1"
+     },
+     "how": "खाने के बाद",
+     "days": "3 दिन",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "सुबह": "1"
+     },
+     "how": "खाली पेट",
+     "days": "5 दिन",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "सुबह": "1"
+     },
+     "how": "खाने के बाद",
+     "days": "3 दिन",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "गुनगुने पानी से गरारे करें"
+   ],
+   "follow_up": "मुझे 5 दिन बाद दिखाएं",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*दवाइयाँ*\n1. *Dolo 650 mg*\n   सुबह 1, दोपहर 1, रात 1\n   खाने के बाद\n   3 दिन\n2. *Pan 40 mg*\n   सुबह 1\n   खाली पेट\n   5 दिन\n3. *Azithral 500 mg*\n   सुबह 1\n   खाने के बाद\n   3 दिन\n\n*सलाह*\n• गुनगुने पानी से गरारे करें\n\n*दोबारा कब आएँ*: मुझे 5 दिन बाद दिखाएं (2027-01-01)"
+  },
+  "te": {
+   "language": "te",
+   "label": "తెలుగు",
+   "translated": true,
+   "words": {
+    "morning": "ఉదయం",
+    "noon": "మధ్యాహ్నం",
+    "evening": "సాయంత్రం",
+    "night": "రాత్రి",
+    "before": "భోజనానికి ముందు",
+    "after": "భోజనం తర్వాత",
+    "with": "భోజనంతో పాటు",
+    "empty_stomach": "ఖాళీ కడుపుతో",
+    "days": "{n} రోజులు",
+    "weeks": "{n} వారాలు",
+    "months": "{n} నెలలు",
+    "SOS": "అవసరమైతేనే",
+    "STAT": "ఒక డోసు ఇప్పుడే",
+    "times": "రోజుకు {n} సారి/సార్లు",
+    "WEEKLY": "వారానికి ఒకసారి",
+    "ALTERNATE_DAYS": "రోజు విడిచి రోజు",
+    "stop": "ఈ మందు ఆపండి",
+    "tests": "పరీక్షలు",
+    "advice": "సలహాలు",
+    "come_back": "మళ్ళీ ఎప్పుడు రావాలి",
+    "medicines": "మందులు",
+    "doubt": "ఏదైనా అర్థం కాకపోతే డాక్టర్‌ని లేదా ఫార్మసిస్ట్‌ని అడగండి."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "ఉదయం": "1",
+      "మధ్యాహ్నం": "1",
+      "రాత్రి": "1"
+     },
+     "how": "భోజనం తర్వాత",
+     "days": "3 రోజులు",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "ఉదయం": "1"
+     },
+     "how": "ఖాళీ కడుపుతో",
+     "days": "5 రోజులు",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "ఉదయం": "1"
+     },
+     "how": "భోజనం తర్వాత",
+     "days": "3 రోజులు",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "గోరువెచ్చని నీటితో పుక్కిలించండి"
+   ],
+   "follow_up": "5 రోజుల తర్వాత నాకు చూపించండి",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*మందులు*\n1. *Dolo 650 mg*\n   ఉదయం 1, మధ్యాహ్నం 1, రాత్రి 1\n   భోజనం తర్వాత\n   3 రోజులు\n2. *Pan 40 mg*\n   ఉదయం 1\n   ఖాళీ కడుపుతో\n   5 రోజులు\n3. *Azithral 500 mg*\n   ఉదయం 1\n   భోజనం తర్వాత\n   3 రోజులు\n\n*సలహాలు*\n• గోరువెచ్చని నీటితో పుక్కిలించండి\n\n*మళ్ళీ ఎప్పుడు రావాలి*: 5 రోజుల తర్వాత నాకు చూపించండి (2027-01-01)"
+  },
+  "ta": {
+   "language": "ta",
+   "label": "தமிழ்",
+   "translated": true,
+   "words": {
+    "morning": "காலை",
+    "noon": "மதியம்",
+    "evening": "மாலை",
+    "night": "இரவு",
+    "before": "உணவுக்கு முன்",
+    "after": "உணவுக்குப் பின்",
+    "with": "உணவுடன்",
+    "empty_stomach": "வெறும் வயிற்றில்",
+    "days": "{n} நாட்கள்",
+    "weeks": "{n} வாரங்கள்",
+    "months": "{n} மாதங்கள்",
+    "SOS": "தேவைப்பட்டால் மட்டும்",
+    "STAT": "இப்போது ஒரு டோஸ்",
+    "times": "ஒரு நாளைக்கு {n} முறை",
+    "WEEKLY": "வாரத்திற்கு ஒரு முறை",
+    "ALTERNATE_DAYS": "ஒரு நாள் விட்டு ஒரு நாள்",
+    "stop": "இந்த மருந்தை நிறுத்தவும்",
+    "tests": "பரிசோதனைகள்",
+    "advice": "ஆலோசனை",
+    "come_back": "மீண்டும் வர வேண்டியது",
+    "medicines": "மருந்துகள்",
+    "doubt": "சந்தேகம் இருந்தால் மருத்துவரிடம் அல்லது மருந்தாளரிடம் கேளுங்கள்."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "காலை": "1",
+      "மதியம்": "1",
+      "இரவு": "1"
+     },
+     "how": "உணவுக்குப் பின்",
+     "days": "3 நாட்கள்",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "காலை": "1"
+     },
+     "how": "வெறும் வயிற்றில்",
+     "days": "5 நாட்கள்",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "காலை": "1"
+     },
+     "how": "உணவுக்குப் பின்",
+     "days": "3 நாட்கள்",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "வெதுவெதுப்பான தண்ணீரில் gargle செய்யவும்"
+   ],
+   "follow_up": "5 நாட்களுக்குப் பிறகு என்னிடம் காட்டுங்கள்",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*மருந்துகள்*\n1. *Dolo 650 mg*\n   காலை 1, மதியம் 1, இரவு 1\n   உணவுக்குப் பின்\n   3 நாட்கள்\n2. *Pan 40 mg*\n   காலை 1\n   வெறும் வயிற்றில்\n   5 நாட்கள்\n3. *Azithral 500 mg*\n   காலை 1\n   உணவுக்குப் பின்\n   3 நாட்கள்\n\n*ஆலோசனை*\n• வெதுவெதுப்பான தண்ணீரில் gargle செய்யவும்\n\n*மீண்டும் வர வேண்டியது*: 5 நாட்களுக்குப் பிறகு என்னிடம் காட்டுங்கள் (2027-01-01)"
+  },
+  "kn": {
+   "language": "kn",
+   "label": "ಕನ್ನಡ",
+   "translated": true,
+   "words": {
+    "morning": "ಬೆಳಿಗ್ಗೆ",
+    "noon": "ಮಧ್ಯಾಹ್ನ",
+    "evening": "ಸಂಜೆ",
+    "night": "ರಾತ್ರಿ",
+    "before": "ಊಟಕ್ಕೆ ಮೊದಲು",
+    "after": "ಊಟದ ನಂತರ",
+    "with": "ಊಟದ ಜೊತೆ",
+    "empty_stomach": "ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ",
+    "days": "{n} ದಿನ",
+    "weeks": "{n} ವಾರ",
+    "months": "{n} ತಿಂಗಳು",
+    "SOS": "ಅಗತ್ಯವಿದ್ದಾಗ ಮಾತ್ರ",
+    "STAT": "ಈಗ ಒಂದು ಡೋಸ್",
+    "times": "ದಿನಕ್ಕೆ {n} ಬಾರಿ",
+    "WEEKLY": "ವಾರಕ್ಕೆ ಒಮ್ಮೆ",
+    "ALTERNATE_DAYS": "ದಿನ ಬಿಟ್ಟು ದಿನ",
+    "stop": "ಈ ಔಷಧಿ ನಿಲ್ಲಿಸಿ",
+    "tests": "ಪರೀಕ್ಷೆಗಳು",
+    "advice": "ಸಲಹೆ",
+    "come_back": "ಮತ್ತೆ ಯಾವಾಗ ಬರಬೇಕು",
+    "medicines": "ಔಷಧಿಗಳು",
+    "doubt": "ಅರ್ಥವಾಗದಿದ್ದರೆ ವೈದ್ಯರನ್ನು ಅಥವಾ ಫಾರ್ಮಸಿಸ್ಟ್ ಅನ್ನು ಕೇಳಿ."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "ಬೆಳಿಗ್ಗೆ": "1",
+      "ಮಧ್ಯಾಹ್ನ": "1",
+      "ರಾತ್ರಿ": "1"
+     },
+     "how": "ಊಟದ ನಂತರ",
+     "days": "3 ದಿನ",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "ಬೆಳಿಗ್ಗೆ": "1"
+     },
+     "how": "ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ",
+     "days": "5 ದಿನ",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "ಬೆಳಿಗ್ಗೆ": "1"
+     },
+     "how": "ಊಟದ ನಂತರ",
+     "days": "3 ದಿನ",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "ಉಗುರು ಬೆಚ್ಚಗಿನ ನೀರಿನಲ್ಲಿ ಮುಕ್ಕಳಿಸಿ"
+   ],
+   "follow_up": "5 ದಿನಗಳ ನಂತರ ಬಂದು ತೋರಿಸಿ",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*ಔಷಧಿಗಳು*\n1. *Dolo 650 mg*\n   ಬೆಳಿಗ್ಗೆ 1, ಮಧ್ಯಾಹ್ನ 1, ರಾತ್ರಿ 1\n   ಊಟದ ನಂತರ\n   3 ದಿನ\n2. *Pan 40 mg*\n   ಬೆಳಿಗ್ಗೆ 1\n   ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ\n   5 ದಿನ\n3. *Azithral 500 mg*\n   ಬೆಳಿಗ್ಗೆ 1\n   ಊಟದ ನಂತರ\n   3 ದಿನ\n\n*ಸಲಹೆ*\n• ಉಗುರು ಬೆಚ್ಚಗಿನ ನೀರಿನಲ್ಲಿ ಮುಕ್ಕಳಿಸಿ\n\n*ಮತ್ತೆ ಯಾವಾಗ ಬರಬೇಕು*: 5 ದಿನಗಳ ನಂತರ ಬಂದು ತೋರಿಸಿ (2027-01-01)"
+  },
+  "ml": {
+   "language": "ml",
+   "label": "മലയാളം",
+   "translated": true,
+   "words": {
+    "morning": "രാവിലെ",
+    "noon": "ഉച്ചയ്ക്ക്",
+    "evening": "വൈകുന്നേരം",
+    "night": "രാത്രി",
+    "before": "ഭക്ഷണത്തിന് മുമ്പ്",
+    "after": "ഭക്ഷണത്തിന് ശേഷം",
+    "with": "ഭക്ഷണത്തോടൊപ്പം",
+    "empty_stomach": "വെറും വയറ്റിൽ",
+    "days": "{n} ദിവസം",
+    "weeks": "{n} ആഴ്ച",
+    "months": "{n} മാസം",
+    "SOS": "ആവശ്യമെങ്കിൽ മാത്രം",
+    "STAT": "ഇപ്പോൾ ഒരു ഡോസ്",
+    "times": "ദിവസം {n} തവണ",
+    "WEEKLY": "ആഴ്ചയിൽ ഒരിക്കൽ",
+    "ALTERNATE_DAYS": "ഒന്നിടവിട്ട ദിവസങ്ങളിൽ",
+    "stop": "ഈ മരുന്ന് നിർത്തുക",
+    "tests": "പരിശോധനകൾ",
+    "advice": "നിർദ്ദേശങ്ങൾ",
+    "come_back": "വീണ്ടും വരേണ്ടത്",
+    "medicines": "മരുന്നുകൾ",
+    "doubt": "സംശയമുണ്ടെങ്കിൽ ഡോക്ടറോടോ ഫാർമസിസ്റ്റിനോടോ ചോദിക്കുക."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "രാവിലെ": "1",
+      "ഉച്ചയ്ക്ക്": "1",
+      "രാത്രി": "1"
+     },
+     "how": "ഭക്ഷണത്തിന് ശേഷം",
+     "days": "3 ദിവസം",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "രാവിലെ": "1"
+     },
+     "how": "വെറും വയറ്റിൽ",
+     "days": "5 ദിവസം",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "രാവിലെ": "1"
+     },
+     "how": "ഭക്ഷണത്തിന് ശേഷം",
+     "days": "3 ദിവസം",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "ചൂടുവെള്ളം കൊണ്ട് വായ കൊപ്ലിക്കുക"
+   ],
+   "follow_up": "5 ദിവസത്തിന് ശേഷം എന്നെ കാണിക്കുക",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*മരുന്നുകൾ*\n1. *Dolo 650 mg*\n   രാവിലെ 1, ഉച്ചയ്ക്ക് 1, രാത്രി 1\n   ഭക്ഷണത്തിന് ശേഷം\n   3 ദിവസം\n2. *Pan 40 mg*\n   രാവിലെ 1\n   വെറും വയറ്റിൽ\n   5 ദിവസം\n3. *Azithral 500 mg*\n   രാവിലെ 1\n   ഭക്ഷണത്തിന് ശേഷം\n   3 ദിവസം\n\n*നിർദ്ദേശങ്ങൾ*\n• ചൂടുവെള്ളം കൊണ്ട് വായ കൊപ്ലിക്കുക\n\n*വീണ്ടും വരേണ്ടത്*: 5 ദിവസത്തിന് ശേഷം എന്നെ കാണിക്കുക (2027-01-01)"
+  },
+  "mr": {
+   "language": "mr",
+   "label": "मराठी",
+   "translated": true,
+   "words": {
+    "morning": "सकाळी",
+    "noon": "दुपारी",
+    "evening": "संध्याकाळी",
+    "night": "रात्री",
+    "before": "जेवणापूर्वी",
+    "after": "जेवणानंतर",
+    "with": "जेवणासोबत",
+    "empty_stomach": "रिकाम्या पोटी",
+    "days": "{n} दिवस",
+    "weeks": "{n} आठवडे",
+    "months": "{n} महिने",
+    "SOS": "फक्त गरज पडल्यास",
+    "STAT": "आत्ता एक डोस",
+    "times": "दिवसातून {n} वेळा",
+    "WEEKLY": "आठवड्यातून एकदा",
+    "ALTERNATE_DAYS": "एक दिवसाआड",
+    "stop": "हे औषध बंद करा",
+    "tests": "तपासण्या",
+    "advice": "सल्ला",
+    "come_back": "पुन्हा कधी यायचे",
+    "medicines": "औषधे",
+    "doubt": "काही समजले नाही तर डॉक्टर किंवा औषध दुकानदाराला विचारा."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "सकाळी": "1",
+      "दुपारी": "1",
+      "रात्री": "1"
+     },
+     "how": "जेवणानंतर",
+     "days": "3 दिवस",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "सकाळी": "1"
+     },
+     "how": "रिकाम्या पोटी",
+     "days": "5 दिवस",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "सकाळी": "1"
+     },
+     "how": "जेवणानंतर",
+     "days": "3 दिवस",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "कोमट पाण्याने गुळण्या करा"
+   ],
+   "follow_up": "5 दिवसांनी मला दाखवा",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*औषधे*\n1. *Dolo 650 mg*\n   सकाळी 1, दुपारी 1, रात्री 1\n   जेवणानंतर\n   3 दिवस\n2. *Pan 40 mg*\n   सकाळी 1\n   रिकाम्या पोटी\n   5 दिवस\n3. *Azithral 500 mg*\n   सकाळी 1\n   जेवणानंतर\n   3 दिवस\n\n*सल्ला*\n• कोमट पाण्याने गुळण्या करा\n\n*पुन्हा कधी यायचे*: 5 दिवसांनी मला दाखवा (2027-01-01)"
+  },
+  "bn": {
+   "language": "bn",
+   "label": "বাংলা",
+   "translated": false,
+   "words": {
+    "morning": "সকাল",
+    "noon": "দুপুর",
+    "evening": "সন্ধ্যা",
+    "night": "রাত",
+    "before": "খাবারের আগে",
+    "after": "খাবারের পরে",
+    "with": "খাবারের সঙ্গে",
+    "empty_stomach": "খালি পেটে",
+    "days": "{n} দিন",
+    "weeks": "{n} সপ্তাহ",
+    "months": "{n} মাস",
+    "SOS": "শুধু প্রয়োজন হলে",
+    "STAT": "এখন একটি ডোজ",
+    "times": "দিনে {n} বার",
+    "WEEKLY": "সপ্তাহে একবার",
+    "ALTERNATE_DAYS": "একদিন পর পর",
+    "stop": "এই ওষুধ বন্ধ করুন",
+    "tests": "পরীক্ষা",
+    "advice": "পরামর্শ",
+    "come_back": "আবার কবে আসবেন",
+    "medicines": "ওষুধ",
+    "doubt": "কিছু না বুঝলে ডাক্তার বা ফার্মাসিস্টকে জিজ্ঞাসা করুন।"
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "সকাল": "1",
+      "দুপুর": "1",
+      "রাত": "1"
+     },
+     "how": "খাবারের পরে",
+     "days": "3 দিন",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "সকাল": "1"
+     },
+     "how": "খালি পেটে",
+     "days": "5 দিন",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "সকাল": "1"
+     },
+     "how": "খাবারের পরে",
+     "days": "3 দিন",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "Gargle with warm water"
+   ],
+   "follow_up": "Show me after 5 days",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*ওষুধ*\n1. *Dolo 650 mg*\n   সকাল 1, দুপুর 1, রাত 1\n   খাবারের পরে\n   3 দিন\n2. *Pan 40 mg*\n   সকাল 1\n   খালি পেটে\n   5 দিন\n3. *Azithral 500 mg*\n   সকাল 1\n   খাবারের পরে\n   3 দিন\n\n*পরামর্শ*\n• Gargle with warm water\n\n*আবার কবে আসবেন*: Show me after 5 days (2027-01-01)"
+  },
+  "gu": {
+   "language": "gu",
+   "label": "ગુજરાતી",
+   "translated": true,
+   "words": {
+    "morning": "સવારે",
+    "noon": "બપોરે",
+    "evening": "સાંજે",
+    "night": "રાત્રે",
+    "before": "જમ્યા પહેલાં",
+    "after": "જમ્યા પછી",
+    "with": "જમવા સાથે",
+    "empty_stomach": "ખાલી પેટે",
+    "days": "{n} દિવસ",
+    "weeks": "{n} અઠવાડિયા",
+    "months": "{n} મહિના",
+    "SOS": "જરૂર પડે ત્યારે જ",
+    "STAT": "હમણાં એક ડોઝ",
+    "times": "દિવસમાં {n} વાર",
+    "WEEKLY": "અઠવાડિયામાં એક વાર",
+    "ALTERNATE_DAYS": "એક દિવસ છોડીને",
+    "stop": "આ દવા બંધ કરો",
+    "tests": "તપાસ",
+    "advice": "સલાહ",
+    "come_back": "ફરી ક્યારે આવવું",
+    "medicines": "દવાઓ",
+    "doubt": "કંઈ ન સમજાય તો ડૉક્ટર અથવા દવાવાળાને પૂછો."
+   },
+   "medicines": [
+    {
+     "title": "Dolo 650 mg",
+     "generic": "Paracetamol",
+     "slots": {
+      "સવારે": "1",
+      "બપોરે": "1",
+      "રાત્રે": "1"
+     },
+     "how": "જમ્યા પછી",
+     "days": "3 દિવસ",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Pan 40 mg",
+     "generic": "Pantoprazole",
+     "slots": {
+      "સવારે": "1"
+     },
+     "how": "ખાલી પેટે",
+     "days": "5 દિવસ",
+     "note": "",
+     "stop": false
+    },
+    {
+     "title": "Azithral 500 mg",
+     "generic": "Azithromycin",
+     "slots": {
+      "સવારે": "1"
+     },
+     "how": "જમ્યા પછી",
+     "days": "3 દિવસ",
+     "note": "",
+     "stop": false
+    }
+   ],
+   "tests": [],
+   "advice": [
+    "હૂંફાળા પાણીથી કોગળા કરજો"
+   ],
+   "follow_up": "મને 5 દિવસ પછી બતાવજો",
+   "date": "2027-01-01",
+   "message": "*Dr. Asha Rao*\nRavi Kumar\n\n*દવાઓ*\n1. *Dolo 650 mg*\n   સવારે 1, બપોરે 1, રાત્રે 1\n   જમ્યા પછી\n   3 દિવસ\n2. *Pan 40 mg*\n   સવારે 1\n   ખાલી પેટે\n   5 દિવસ\n3. *Azithral 500 mg*\n   સવારે 1\n   જમ્યા પછી\n   3 દિવસ\n\n*સલાહ*\n• હૂંફાળા પાણીથી કોગળા કરજો\n\n*ફરી ક્યારે આવવું*: મને 5 દિવસ પછી બતાવજો (2027-01-01)"
+  }
+ }
+}

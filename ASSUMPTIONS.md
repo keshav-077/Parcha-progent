@@ -2,6 +2,8 @@
 
 **Who it is for.** A doctor in a small or mid-size general OPD, seeing 40 to 100 patients a day for 2 to 6 minutes each, speaking Telugu, Hindi, Tamil or another Indian language mixed with English. One doctor, one laptop or phone on the desk.
 
+**How a new doctor starts.** With an email and password, or with one tap on "Try it without an account" (and with Google, once the clinic's Google key is set). The first time, a tour runs on the app itself: one box at a time around each part, with Scribe explaining it aloud and in text. It shows one made-up visit, works without a microphone or the AI services, and can be skipped or taken again. There is no password reset, because the app sends no email.
+
 **What it writes.** In an Indian OPD the thing that has to be written is the prescription, not a Western-style clinical note. So the prescription is the product. The clinical (SOAP) note and a FHIR file come from the same content for hospitals that need them.
 
 **The doctor has no hands or eyes to spare.** So Scribe, a voice assistant, runs the whole app after one tap in the morning:

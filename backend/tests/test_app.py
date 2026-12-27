@@ -9,13 +9,15 @@ import pytest
 from app.audio import journal
 from app.db import core
 from app.db.core import transaction
-from app.db.models import AudioFrame, Event, Patient, Revision, Visit
+from app.db.models import AudioFrame, Event, Patient, Revision, Tenant, Visit
 from app.jobs import runner
+from app.main import app
 from app.providers import llm, speech
 from app.providers.llm import LLMError
 from app.providers.speech import SpeechUnavailable
 from app.rx import work
 from conftest import Doctor, Writer, drain, hears
+from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from starlette.websockets import WebSocketDisconnect
 
@@ -215,6 +217,51 @@ def test_login_opens_the_same_clinic_elsewhere(doctor):
     for _ in range(8):
         last = other.http.post("/v1/login", json={"email": "dr@clinic.in", "password": "nope"})
     assert last.status_code == 429
+
+
+def signup(http, **kw):
+    return http.post("/v1/signup", json={"name": "Dr. Asha", "email": "asha@clinic.in", "password": "longenough"} | kw)
+
+
+def test_signing_up_makes_a_clinic_with_the_doctors_name(doctor):
+    http = TestClient(app, headers={"x-parcha": "1"})
+    assert http.get("/v1/me").status_code == 401
+    me = signup(http, name="  Dr.  Asha ")
+    assert me.status_code == 200 and me.json()["profile"]["doctor"] == "Dr. Asha" and me.json()["email"] == "asha@clinic.in" and not me.json()["toured"]
+    assert http.get("/v1/day").json()["visits"] == []
+    http.post("/v1/logout")
+    assert http.get("/v1/me").status_code == 401
+    assert http.post("/v1/login", json={"email": "Asha@clinic.in", "password": "longenough"}).json()["profile"]["doctor"] == "Dr. Asha"
+
+
+def test_a_refused_signup_leaves_nothing_behind(doctor):
+    http = TestClient(app, headers={"x-parcha": "1"})
+    assert signup(TestClient(app, headers={"x-parcha": "1"})).status_code == 200
+    with transaction() as db:
+        before = db.scalar(select(func.count()).select_from(Tenant))
+    taken = signup(http, email="ASHA@clinic.in", password="another-one")
+    assert taken.status_code == 409 and "Sign in" in taken.json()["message"] and "parcha" not in http.cookies
+    assert signup(http, email="b@clinic.in", password="short").status_code == 400
+    assert signup(http, email="not-an-email").status_code == 400
+    assert signup(http, email="b@clinic.in", name="  ").status_code == 400
+    assert http.post("/v1/signup", headers={"x-parcha": ""}, json={"name": "A", "email": "c@d.in", "password": "longenough"}).status_code == 403
+    with transaction() as db:
+        assert db.scalar(select(func.count()).select_from(Tenant)) == before
+    assert http.get("/v1/me").status_code == 401
+
+
+def test_the_tour_starts_once_for_each_clinic(doctor):
+    http = TestClient(app, headers={"x-parcha": "1"})
+    signup(http)
+    assert http.post("/v1/toured").status_code == 200 and http.post("/v1/toured").status_code == 200
+    assert http.get("/v1/me").json()["toured"]
+    with transaction() as db:
+        assert db.scalar(select(func.count()).select_from(Event).where(Event.type == "toured")) == 1
+    elsewhere = TestClient(app, headers={"x-parcha": "1"})
+    assert elsewhere.post("/v1/login", json={"email": "asha@clinic.in", "password": "longenough"}).json()["toured"]
+    assert not doctor.ok("GET", "/v1/me")["toured"]  # another clinic still gets it
+    doctor.patient()
+    assert doctor.ok("GET", "/v1/me")["toured"]  # already at work: do not interrupt
 
 
 def test_names_and_words_are_encrypted_and_deletable(doctor):

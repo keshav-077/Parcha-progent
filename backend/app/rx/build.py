@@ -20,6 +20,11 @@ SOMEBODY = re.compile(r"\b(madam|sir's|her|his|your|patient's|this patient|aap|i
 DESCRIBES = {"the", "that", "this", "same", "one", "a", "an", "it", "his", "her", "your", "my", "old", "new", "earlier", "previous", "usual", "regular", "daily", "morning", "night", "small", "big", "little", "white", "yellow", "red", "pink", "blue", "green", "round", "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "medicine", "medicines", "medication", "syrup", "injection", "pill", "pills", "drug", "drugs", "goli", "dawai", "dawa", "mandu", "mathirai", "for", "of", "bp", "sugar", "thyroid", "pressure", "heart", "pain", "fever", "cold", "cough", "gas", "stomach"}
 
 
+def small(text: str) -> str:
+    """In the middle of a sentence: "Fever" becomes "fever", "BP or sugar" and "TB" stay."""
+    return text if text[:2].isupper() else text[:1].lower() + text[1:]
+
+
 def nameless(name: str) -> bool:
     """"the white tablet for BP" describes a medicine; it does not name one."""
     return all(w in DESCRIBES for w in re.findall(r"[^\W_]+", name.lower())) and not formulary.lookup(name)
@@ -146,6 +151,10 @@ def _slots(m: HeardMedicine, said: str) -> str:
     return PATTERN.get(m.frequency, "")
 
 
+ONE = re.compile(r"(?i)^(1|one)\s*(tab|tablet|cap|capsule|pill)s?\.?$")
+PILL = re.compile(r"(?i)\b(tab|cap|pill|goli|gooli|maatra|matra|mathirai|billa)|गोल[ीि]|गोळी|टैब|कैप|మాత్ర|బిళ్ళ|టాబ్|క్యాప్|மாத்திரை|ಮಾತ್ರೆ|ഗുളിക|বড়ি|ট্যাবলেট|ગોળી|ਗੋਲੀ")
+
+
 def medicine(m: HeardMedicine, mid: str, lines: list[int], said: str) -> Medicine:
     if nameless(m.name):
         m = m.model_copy(update={"name": "", "note": m.note or m.name or m.heard[:80]})
@@ -165,6 +174,8 @@ def medicine(m: HeardMedicine, mid: str, lines: list[int], said: str) -> Medicin
     if not frequency and FOR_SYMPTOM.search(when) and not STARTS_LATER.search(when):
         frequency = "SOS"  # "Dolo if there is fever"
     dose = m.dose.strip()
+    if ONE.match(dose) and not PILL.search(said) and 1.0 not in numbers.numbers_in(re.sub(r"(?i)\b(an?|once)\b", "", said)):
+        dose = ""  # models like to add "1 tablet"; nobody said it, and 1-0-1 already means one each time
     uneven = len(set(pattern.split("-")) - {"0"}) > 1  # 20-0-12 already says how many; "20 units" beside it would contradict
     if match and "insulin" in match.classes and (uneven or not re.search(r"(?i)unit|iu", dose)):
         dose = "units"
@@ -254,7 +265,7 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
     def complaint(x) -> str:
         text = since(x.text, x.since)
         if x.certainty.lower().startswith("poss") and "possible" not in text.lower():
-            text = "Possible " + text[:1].lower() + text[1:]
+            text = "Possible " + small(text)
         return f"{text}, {x.detail}" if x.detail and x.detail.lower() not in text.lower() else text
 
     def relative(x) -> str:
@@ -266,7 +277,7 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
     denied = [(re.sub(r"(?i)^(no|denies)\s+", "", x.text).strip(), used) for x, used in denied if used is not None and x.text.strip()]
     if denied:
         rx.complaints.append(Item(
-            id=nid("c"), text="No " + ", no ".join(t[:1].lower() + t[1:] if not t.isupper() else t for t, _ in denied)[:590],
+            id=nid("c"), text="No " + ", no ".join(small(t) for t, _ in denied)[:590],
             lines=sorted({n for _, used in denied for n in used})[:40], quiet=len(denied) > 6))
     rx.history = items(heard.conditions, "h", lambda x: f"{x.text} ({x.since})" if x.since else x.text)
     for m in heard.taking:

@@ -33,6 +33,14 @@ Sign   -> locked, numbered revision -> print, WhatsApp, clinical note, FHIR R4
 
 `backend/app/rx` holds the clinical logic (`cover.py` is the coverage check, `person.py` the patient's details), `audio/assistant.py` what Scribe may do, `audio` the recording journal, `providers` the speech and writing services, `api` the visits and logins. `frontend/src` is the web app.
 
+## Sign in and the tour
+
+New visitors see a sign-in page: Google (if its key is set), email and password, or try it without an account. The first time, the tour (`frontend/src/Guide.tsx`) runs on the app itself: it puts a box around one element at a time and explains it with Scribe's voice. While it runs, `pretend` in `api.ts` answers with one saved, made-up visit, so nothing reaches the server or the AI services. `POST /v1/toured` remembers that it was seen.
+
+`benchmarks/make_tour.py` prepares it: `talk` makes the acted conversation, `voice` records the lines in `frontend/src/tour-words.json` and compares each with its text, and `visit URL` runs the conversation through a running copy and saves what the app really wrote. Run `visit` again after changing the writing prompt or the page, and check that `ENGLISH` still matches the lines.
+
+**Continue with Google.** In Google Cloud, create a web client with the return address `https://<your address>/v1/google/back`, publish the app under Audience, download the JSON, then run `infra/google.sh <file>` and `infra/deploy.sh`. Without it the button is not shown.
+
 ## Run it
 
 Python 3.12 through [uv](https://docs.astral.sh/uv/), Node 22, and a `.env` made from `.env.example`.

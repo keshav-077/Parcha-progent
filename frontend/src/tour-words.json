@@ -1,0 +1,98 @@
+{
+ "scribe": {
+  "text": "This is me, Scribe, your voice assistant. Turn me on once in the morning. Then say, Hey Scribe, and ask in your own words, in any mix of languages: start, we are done, who is next. I do it and I answer. Until you say those two words, only this computer is listening.",
+  "s": 23.2
+ },
+ "new": {
+  "text": "Call the next patient from here. Or say, Hey Scribe, next patient.",
+  "s": 4.51
+ },
+ "today": {
+  "text": "Today's patients. You can see who is waiting, who is being recorded, and which prescriptions are still to be signed.",
+  "s": 6.75
+ },
+ "slip": {
+  "text": "Type the name, age and sex if you like. If you leave them out, I fill them in from what is said in the room.",
+  "s": 7.69
+ },
+ "walkin": {
+  "text": "In a hurry? Start without a name. I will ask for it at the end.",
+  "s": 8.61
+ },
+ "mic": {
+  "text": "When the patient sits down, tap here, or say, Hey Scribe, start. Then talk as you always do.",
+  "s": 7.05
+ },
+ "ways": {
+  "text": "No microphone? Use a recording, paste a conversation, or write the prescription yourself.",
+  "s": 5.88
+ },
+ "samples": {
+  "text": "To see it work before you try it, play one of these made-up consultations.",
+  "s": 4.78
+ },
+ "feed": {
+  "text": "This is a visit being recorded. The words appear as people speak. The English underneath is only for this tour.",
+  "s": 7.44
+ },
+ "name": {
+  "text": "Nobody typed this name or age. I heard them in the talk.",
+  "s": 4.49
+ },
+ "private": {
+  "text": "For private talk, press here, or say, Hey Scribe, go private. Then nothing is saved and nothing is sent, until you say, Hey Scribe, continue.",
+  "s": 10.76
+ },
+ "finish": {
+  "text": "When you are done, press Finish, or say, Hey Scribe, we are done. The voice AI turns the talk into a prescription.",
+  "s": 8.3
+ },
+ "page": {
+  "text": "Here is the prescription, written from the talk. You can change every field. What nobody said stays empty. I never guess.",
+  "s": 9.75
+ },
+ "checks": {
+  "text": "Everything is checked before it reaches you. A second AI reading compares the talk with the page and adds what was missed. Fixed rules look for dangers.",
+  "s": 10.98
+ },
+ "allergy": {
+  "text": "This patient is allergic to penicillin, and Augmentin contains it. Signing is blocked until you decide.",
+  "s": 6.56
+ },
+ "missing": {
+  "text": "The doctor said Pan, but not how strong. So I ask. One tap fills it in.",
+  "s": 6.06
+ },
+ "change": {
+  "text": "To change something, say it or type it here. For example: Dolo twice a day.",
+  "s": 5.7
+ },
+ "said": {
+  "text": "This is what was said. Tap any item on the prescription, and the words behind it light up here.",
+  "s": 6.4
+ },
+ "sign": {
+  "text": "Sign here. Or let me read the medicines aloud, and just say yes. Nothing is final until you sign.",
+  "s": 6.88
+ },
+ "actions": {
+  "text": "After signing, print it, send it on WhatsApp, or copy the clinical note. The FHIR file is for hospital systems.",
+  "s": 8.38
+ },
+ "copy": {
+  "text": "The patient gets a copy in their own language, with the timings as small pictures.",
+  "s": 5.16
+ },
+ "register": {
+  "text": "At the end of the day, download all signed visits as one file for Excel.",
+  "s": 4.74
+ },
+ "clinic": {
+  "text": "Put your name, degree and registration number here. They print on every prescription.",
+  "s": 5.79
+ },
+ "again": {
+  "text": "That is the whole app. You can take this tour again from here. This is a trial, so please use made-up patients only. Now it is your turn, doctor.",
+  "s": 10.98
+ }
+}
