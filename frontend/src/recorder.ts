@@ -1,10 +1,11 @@
 // Microphone capture with a local gate: when it closes, the microphone is released before any network call.
-import { post } from "./api";
+import { post, type Spoken } from "./api";
+import { micChoice } from "./ears";
 import * as spool from "./spool";
 
 export interface Grant { epoch: number; grant_version: number }
 export interface Events {
-  text(turn: number, text: string, done: boolean): void;
+  text(turn: number, text: string, done: boolean, person?: Spoken): void;
   /** Someone asked for privacy aloud. Words from `words` onwards in that turn are not kept. */
   spoken(turn: number, words: number): void;
   /** It may have been such a request: nothing is sent until this is settled. */
@@ -79,6 +80,14 @@ export class Recorder {
   samples = 0;
   private quietSince = 0;
   private lock: WakeLockSentinel | null = null;
+  /** The doctor is talking to Scribe, not to the patient: silence is recorded instead. */
+  private hushed = false;
+  get hush() { return this.hushed; }
+  set hush(on: boolean) {
+    this.hushed = on;
+    if (on) this.goOn(); // a question about privacy raised by "Hey Scribe" itself is settled
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(on ? "aside" : "back");
+  }
   grant: Grant | null = null;
   held: Held | null = null;
 
@@ -88,12 +97,13 @@ export class Recorder {
     return this.gate;
   }
 
-  async start(grant: Grant, source?: MediaStream): Promise<void> {
+  /** `earlier`: what was said between the spoken command to start and this moment. */
+  async start(grant: Grant, source?: MediaStream, earlier?: () => Int16Array[]): Promise<void> {
     this.grant = grant;
     this.seq = 0;
     this.samples = 0;
     this.stream = source ?? await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true },
+      audio: micChoice(),
     });
     this.context = new AudioContext();
     await this.context.audioWorklet.addModule("/capture-worklet.js");
@@ -104,6 +114,7 @@ export class Recorder {
     this.quietSince = Date.now();
     void this.stayAwake();
     document.addEventListener("visibilitychange", this.stayAwake);
+    for (const f of earlier?.() ?? []) this.frame(f.buffer as ArrayBuffer);
     this.node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => this.frame(e.data);
     this.stream.getAudioTracks()[0].onended = () => {
       this.stopMic();
@@ -159,9 +170,9 @@ export class Recorder {
     });
   }
 
-  /** The end of what may be kept: earlier than the last sample if a question about privacy is still open. */
-  settle(): number {
-    const end = this.held?.cutoff ?? this.samples;
+  /** The end of what may be kept: earlier than the last sample if a question about privacy is still open, or a command ended it. */
+  settle(less = 0): number {
+    const end = Math.max(0, Math.min(this.held?.cutoff ?? this.samples, this.samples - less));
     this.samples = Math.min(this.samples, end);
     if (this.held) {
       this.held = null;
@@ -181,6 +192,7 @@ export class Recorder {
       session: this.session, epoch: this.grant.epoch, grant: this.grant.grant_version,
       seq: this.seq++, start: this.samples, count: pcm.byteLength / 2,
     };
+    if (this.hush) pcm = new ArrayBuffer(pcm.byteLength);
     this.samples += meta.count;
     if (meta.seq % 10 === 0) count(this.session, meta.epoch, this.samples);
     const wave = new Int16Array(pcm);
@@ -234,7 +246,7 @@ export class Recorder {
 
   private async receive(m: { type: string; [k: string]: any }): Promise<void> {
     if (m.type === "saved") await spool.remove(this.session, m.epoch, m.seq);
-    else if (m.type === "text") this.events.text(m.turn, m.text, m.done);
+    else if (m.type === "text") this.events.text(m.turn, m.text, m.done, m.person);
     else if (m.type === "live_off") this.events.liveOff();
     else if (m.type === "deaf") this.events.deaf();
     else if (m.type === "stopped") {

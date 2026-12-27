@@ -5,7 +5,7 @@ import time
 import numpy as np
 import pytest
 from app.api import live as socket
-from app.audio import privacy, voice_pause
+from app.audio import commands, privacy, voice_pause
 from app.providers import llm, speech
 from conftest import Writer, drain, hears
 from test_app import SECOND, frame, send, stored
@@ -346,3 +346,48 @@ def test_when_both_listeners_are_busy_it_tries_again(monkeypatch):
         g.close()
     asyncio.run(scene())
     assert seen == ["said"]
+
+
+# ---- commands read live, by rules ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("text", "action", "patient"), [
+    ("Hey Scribe, next patient, Ravi Kumar, 45 years, male.", "next", {"name": "Ravi Kumar", "age": 45, "sex": "M"}),
+    ("Hey Scribe next patient Ravi", "next", {"name": "Ravi"}),
+    ("hey scribe new patient lakshmi devi age 32 female phone 9848012345", "next", {"name": "Lakshmi Devi", "age": 32, "sex": "F", "phone": "9848012345"}),
+    ("Hey describe, next patient name is Kesav, forty five, male", "next", {"name": "Kesav", "age": 45, "sex": "M"}),
+    ("Hey Scribe, new patient, baby Arjun, 8 months, boy.", "next", {"name": "Arjun", "age": 0.7, "sex": "M"}),
+    ("హే స్క్రైబ్, కొత్త పేషెంట్, పేరు లక్ష్మి, వయసు 32, ఆడ", "next", {"age": 32, "sex": "F"}),
+    ("Hey Scribe, కొత్త పేషెంట్ పేరు లక్ష్మి, వయస్సు 32, ఆడ.", "next", {"name": "Lakshmi", "age": 32, "sex": "F"}),
+    ("Hey Scribe, put the patient పేరు Lakshmi, వయస్సు 32", "next", {"name": "Lakshmi", "age": 32}),
+    ("Hey Scribe, अगला मरीज रमेश शर्मा, 50 साल, पुरुष", "next", {"age": 50, "sex": "M"}),
+    ("Kesav, 21, male", "next", {"name": "Kesav", "age": 21, "sex": "M"}),
+    ("Hey Scribe, start", "start", {}),
+    ("Hey Scribe, शुरू करो", "start", {}),
+    ("Hey Scribe finish", "finish", {}),
+    ("Hey Scribe, అయిపోయింది", "finish", {}),
+    ("Hey Scribe, go private", "private", {}),
+    ("Hey Scribe, what is the weather today?", "none", {}),
+    ("", "none", {}),
+])
+def test_commands_are_read_from_the_live_words(text, action, patient):
+    q = commands.quick(text)
+    assert q["action"] == action and patient.items() <= q["patient"].items() and (patient or not q["patient"])
+
+
+@pytest.mark.parametrize(("text", "want"), [
+    ("My name is Keshava.", {"name": "Keshava"}), ("నా పేరు రవి", {"name": "Ravi"}), ("I am 45 years old", {"age": 45}), ("Sure, 39, I'm a male.", {"sex": "M"}),
+    ("My name is Doctor Rao", {}), ("I have fever for 3 days", {}), ("I smoked 20 years ago", {}), ("I am 3 months pregnant", {}), ("What is your name?", {}), ("Hey Scribe, next patient name is Lakshmi, age 32", {}),
+])
+def test_details_overheard_in_talk_need_a_plain_statement(text, want):
+    assert commands.overheard(text) == want
+
+
+@pytest.mark.parametrize("text", ["I finished the tablets", "Come back next week with the report", "Can you describe the pain? Start from the beginning", "The new patient form is there, Ravi, 45, male", "He subscribed, done"])
+def test_a_false_alarm_never_becomes_a_command(text):
+    assert commands.quick(text, sure=False)["action"] == "none"
+
+
+@pytest.mark.parametrize(("text", "action"), [("twice a day for three days. Hey Scribe, finish", "finish"), ("Hey describe, next patient Ravi", "next"), ("హే స్క్రైబ్, start", "start"), ("Scribe, finish", "finish")])
+def test_a_real_call_is_found_even_after_other_words(text, action):
+    assert commands.quick(text, sure=False)["action"] == action

@@ -44,7 +44,7 @@ export default function Clinic({ me, onSaved, onClose, onSwitch }: { me: Me; onS
       </section>
       <section className="privacy">
         <h2>Where the words go</h2>
-        <p>Recordings and conversations are sent to Google's Gemini and, for the second check, to Groq, to be turned into text and a draft. Recordings are stored encrypted here and deleted after 24 hours. Deleting a visit removes everything at once. The patient's name, age and sex go with it, so that another person's report is not mistaken for theirs. This trial is for invented patients only: Google does not allow this service to be used in real clinical practice.</p>
+        <p>Recordings and conversations are sent to Google's Gemini and, for the second check, to Groq, to be turned into text and a draft. Recordings are stored encrypted here and deleted after 24 hours. Deleting a visit removes everything at once. The patient's name, age and sex go with it, so that another person's report is not mistaken for theirs. While “Hey Scribe” is on and no visit is running, sound is heard only by this computer; just the few seconds after “Hey Scribe” are sent, to be understood, and they are not kept. This trial is for invented patients only: Google does not allow this service to be used in real clinical practice.</p>
       </section>
     </dialog>
   );

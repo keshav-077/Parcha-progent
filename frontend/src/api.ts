@@ -1,9 +1,9 @@
 export type By = "heard" | "doctor" | "last_visit";
-export interface Item { id: string; text: string; lines: number[]; by: By; held?: boolean; reaction?: string }
-export interface Vital { name: string; value: string; unit: string; lines: number[]; by: By; held?: boolean }
+export interface Item { id: string; text: string; lines: number[]; by: By; held?: boolean; added?: boolean; quiet?: boolean; reaction?: string }
+export interface Vital { name: string; value: string; unit: string; lines: number[]; by: By; held?: boolean; added?: boolean }
 export interface Medicine {
   id: string; name: string; generic: string; form: string; strength: string; dose: string; frequency: string; pattern: string;
-  food: string; duration: string; note: string; action: "new" | "continue" | "change" | "stop"; heard: string; lines: number[]; by: By; held?: boolean;
+  food: string; duration: string; note: string; action: "new" | "continue" | "change" | "stop"; heard: string; lines: number[]; by: By; held?: boolean; added?: boolean;
 }
 export interface Rx {
   complaints: Item[]; history: Item[]; allergies: Item[]; allergy_status: "known" | "none" | "not_asked"; vitals: Vital[];
@@ -16,12 +16,15 @@ export interface Check { id: string; level: "must" | "look"; target: string; fie
 export interface Line { n: number; speaker: string; role: string; text: string; start: number | null; end: number | null; left_out: string }
 export interface Patient { id: string; name: string; age: number | null; sex: string; phone: string; no_recording?: boolean }
 export type State = "waiting" | "recording" | "paused" | "working" | "ready" | "failed" | "signed";
-export interface Row { id: string; token: number; state: State; patient: Patient; signed_at: number | null; created_at: number }
+export interface Row { id: string; token: number; state: State; patient: Patient; signed_at: number | null; ready_at?: number | null; created_at: number }
 export interface Visit extends Row {
   error: string | null; version: number; checking: boolean; source: string; epoch: number; step: string | null;
   rx: Rx | null; ok: string[]; checks: Check[]; lines: Line[]; worries: Item[]; second_look?: string; two_patients?: boolean; lost?: number; pauses?: number;
   last: { date: string; rx: Rx } | null; has_audio?: boolean; signed_number?: number;
+  filled?: string[]; added?: number; late?: number; grew?: string[];
 }
+export type Spoken = Partial<Pick<Patient, "name" | "age" | "sex" | "phone">>;
+export interface Command { action: "start" | "next" | "finish" | "private" | "none"; heard: string; patient: Spoken; busy?: boolean }
 export interface Profile {
   doctor: string; degree: string; reg_no: string; clinic: string; address: string; phone: string; hours: string;
   capitals: boolean; print_patient_copy: boolean;
@@ -64,5 +67,6 @@ export const put = <T>(url: string, body?: unknown) => request<T>("PUT", url, bo
 export const del = <T>(url: string) => request<T>("DELETE", url);
 
 export const about = (p: Patient) => [p.age === null ? "" : `${p.age} y`, { M: "Male", F: "Female", O: "Other" }[p.sex] ?? ""].filter(Boolean).join(", ");
+export const walkIn = (p: Patient) => p.name.startsWith("Walk-in");
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export const niceDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });

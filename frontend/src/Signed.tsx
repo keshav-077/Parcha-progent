@@ -20,8 +20,8 @@ function Printed({ rx, visit, me }: { rx: Rx; visit: Visit; me: Me }) {
       <div className="patient-line"><b>{visit.patient.name}</b><span>{about(visit.patient)}</span>{visit.patient.phone && <span>{visit.patient.phone}</span>}<span>No. {visit.token}</span><span>{niceDate(new Date((visit.signed_at ?? visit.created_at) * 1000 + 19800000).toISOString().slice(0, 10))}</span></div>
       {rx.allergies.length > 0 && <p className="p-allergy">ALLERGIC TO {rx.allergies.map((a) => a.text.toUpperCase()).join(", ")}</p>}
       {rx.vitals.length > 0 && <p className="p-vitals">{rx.vitals.map((v) => `${v.name} ${v.value} ${v.unit}`.trim()).join("   ")}</p>}
-      <Rows title="Complaints" items={rx.complaints.map((i) => i.text)} />
-      <Rows title="History" items={rx.history.map((i) => i.text).concat(rx.allergy_status === "none" ? ["No known allergies"] : [])} />
+      <Rows title="Complaints" items={rx.complaints.filter((i) => !i.quiet).map((i) => i.text)} />
+      <Rows title="History" items={rx.history.filter((i) => !i.quiet).map((i) => i.text).concat(rx.allergy_status === "none" ? ["No known allergies"] : [])} />
       <Rows title="On examination" items={rx.findings.map((i) => i.text)} />
       <Rows title="Diagnosis" items={rx.diagnosis.map((i) => i.text)} />
       {rx.medicines.length > 0 && (
@@ -96,6 +96,7 @@ export default function Signed({ visit, me, printNow, onPrinted, onEdit, onNext,
         {say && <p role="status">{say}</p>}
       </div>
       {!me.profile.reg_no && <button className="note noprint" onClick={onClinic}>Your registration number is missing from the letterhead. Add it before giving this to a patient.</button>}
+      {(visit.late ?? 0) > 0 && <button className="note noprint" onClick={onEdit}>The second reading finished after you signed and found {visit.late} more thing{visit.late! > 1 ? "s" : ""}. Tap to add {visit.late! > 1 ? "them" : "it"} and sign again.</button>}
       <div className="papers">
         <Printed rx={rx} visit={visit} me={me} />
         <div className={me.profile.print_patient_copy ? "" : "noprint"}>

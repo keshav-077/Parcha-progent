@@ -1,8 +1,11 @@
 import { Check, CircleAlert, FileDown, LoaderCircle, Mic, Pause, Plus, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { about, get, post, type Known, type Me, type Row, type State, type Visit } from "./api";
+import { about, ApiError, get, post, put, walkIn, type Command, type Known, type Me, type Row, type State, type Visit } from "./api";
+import { ready, yes } from "./chime";
 import Clinic from "./Clinic";
+import { Ears, type Do, type EarState } from "./ears";
 import NewPatient from "./NewPatient";
+import Scribe from "./Scribe";
 import VisitView, { type Handle } from "./VisitView";
 
 const MARK: Record<State, [React.ReactNode, string]> = {
@@ -10,6 +13,10 @@ const MARK: Record<State, [React.ReactNode, string]> = {
   working: [<LoaderCircle size={14} className="spin" />, "Writing"], ready: [<span className="dot" />, "To sign"],
   failed: [<CircleAlert size={14} />, "Needs you"], signed: [<Check size={14} />, "Signed"],
 };
+
+const MANNER = "scribe-voice";
+const WANTED = "hands-free"; // the doctor turned "Hey Scribe" on, on this device
+const alike = (a: string, b: string) => { const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{M} ]/gu, "").trim()); return x === y || x.split(" ")[0] === y || y.split(" ")[0] === x; };
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null);
@@ -21,6 +28,29 @@ export default function App() {
   const [busy, setBusy] = useState(false); // microphone on
   const visit = useRef<Handle>(null);
   const first = useRef(true);
+  const [ear, setEar] = useState<EarState>("off");
+  const [note, setNote] = useState("");
+  const [asleep, setAsleep] = useState(false); // private: the microphone is off for everything, commands included
+  const wanted = useRef(false);
+  const begin = useRef<string | null>(null);
+  const act = useRef<(d: Do) => Promise<{ ok: boolean; why?: string; recording?: boolean }>>(async () => ({ ok: false }));
+  const [heard, setHeard] = useState<Command | null>(null); // what is being said to Scribe, word by word
+  const [reply, setReply] = useState(""); // what Scribe says
+  const [dead, setDead] = useState(false);
+  const level = useRef(0);
+  const place = useRef<string>(""); // the open visit, as known to a conversation in progress
+  const follow = useRef<string | null>(null); // a finished visit Scribe should still ask about
+  const manner = useRef<{ voice: string; language: string }>({ voice: "normal", language: "" });
+  const changed = useRef<() => void>(() => undefined);
+  const ears = useRef<Ears>(null!);
+  ears.current ??= new Ears({
+    state: (s) => { setEar(s); if (s === "hearing") setNote(""); }, words: setHeard, said: setReply, note: setNote, dead: setDead,
+    level: (v) => { level.current = Math.max(v, level.current * 0.7); },
+    proven: () => { setReply(""); if (!ears.current.recording) yes(); visit.current?.hush(ears.current.since()); },
+    act: (d) => act.current(d), changed: () => changed.current(), over: () => visit.current?.unhush(),
+    resume: () => { yes(); visit.current?.resume(); },
+    desk: () => ({ visit: place.current, recording: ears.current.recording, ...manner.current }),
+  });
 
   const refresh = useCallback(async () => {
     try {
@@ -34,7 +64,7 @@ export default function App() {
     }
   }, []);
 
-  const begin = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       setMe(await post<Me>("/v1/open"));
       setKnown(await get<Known[]>("/v1/medicines"));
@@ -48,7 +78,7 @@ export default function App() {
     }
   }, [refresh]);
 
-  useEffect(() => { void begin(); }, [begin]);
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const timer = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(timer);
@@ -68,6 +98,87 @@ export default function App() {
     const now = list.find((r) => r.id === open);
     setOpen((list.find((r) => r.state === "waiting" && r.token > (now?.token ?? 0)) ?? list.find((r) => r.state === "waiting"))?.id ?? null);
   }, [refresh, open]);
+
+  // ---- "Hey Scribe" -----------------------------------------------------------------------------
+
+  const hearing = useCallback((on: boolean) => {
+    wanted.current = on;
+    try { if (on) localStorage.setItem(WANTED, "1"); else localStorage.removeItem(WANTED); } catch { /* asked again next time */ }
+    setNote("");
+    if (on) void ears.current.on(); else ears.current.off();
+  }, []);
+  useEffect(() => { // on again after a reload, if the browser still allows it
+    let asked = false;
+    try { asked = localStorage.getItem(WANTED) === "1"; } catch { /* off */ }
+    if (asked) void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => { if (p.state === "granted") hearing(true); }).catch(() => undefined);
+    const e = ears.current;
+    return () => e.off();
+  }, [hearing]);
+  useEffect(() => { ears.current.recording = busy; }, [busy]);
+  useEffect(() => { place.current = open ?? ""; }, [open]);
+  changed.current = () => { void refresh(); void visit.current?.reload(); };
+  useEffect(() => { try { manner.current = { ...manner.current, ...JSON.parse(localStorage.getItem(MANNER) ?? "{}") }; } catch { /* the usual way */ } }, []);
+  /** When a visit ends, Scribe asks for what nobody mentioned and offers to sign, unless the doctor has already moved on. */
+  const onFinished = useCallback((id: string) => { if (wanted.current && manner.current.voice !== "off") follow.current = id; }, []);
+  useEffect(() => {
+    const t = window.setInterval(() => { if (follow.current && follow.current === place.current && !ears.current.recording && ears.current.review(follow.current)) follow.current = null; }, 400);
+    return () => window.clearInterval(t);
+  }, []);
+  const goPrivate = useCallback((on: boolean) => {
+    setAsleep(on);
+    ears.current.guard(on); // from now on only this computer listens, and only for "Hey Scribe, continue"
+    if (on) { setHeard(null); setReply(""); setNote(""); } else if (wanted.current) void ears.current.on();
+  }, []);
+  useEffect(() => {
+    if (ear === "hearing" || ear === "thinking" || ear === "speaking" || (!note && !heard && !reply)) return;
+    const t = window.setTimeout(() => { setNote(""); setHeard(null); setReply(""); }, 7000);
+    return () => window.clearTimeout(t);
+  }, [note, heard, reply, ear]);
+  const mic = useCallback(() => ears.current.source(), []);
+  const early = useCallback(() => ears.current.after(), []);
+
+  // Everything Scribe may do on this page. Each is what a button does.
+  act.current = async (d) => {
+    const recording = ears.current.recording, less = ears.current.since(), did = (ok: boolean, why?: string) => ({ ok, why, recording: ears.current.recording });
+    try {
+      if (d.action === "private") { if (!recording) return did(false, "Nothing is being recorded."); visit.current?.pause(less); ears.current.recording = false; return did(true); }
+      if (d.action === "finish") { const ok = !!(await visit.current?.finish(less)); if (ok) ears.current.recording = false; return did(ok, ok ? undefined : "The recording could not be finished yet."); }
+      if (d.action === "forget") return did(!!(await visit.current?.forget()), "There was nothing to delete.");
+      if (d.action === "open") { setOpen(d.visit!); place.current = d.visit!; return did(true); }
+      if (d.action === "print") { visit.current?.print(); return did(true); }
+      if (d.action === "voice") {
+        manner.current = { voice: d.mode || manner.current.voice, language: d.language || manner.current.language };
+        try { localStorage.setItem(MANNER, JSON.stringify(manner.current)); } catch { /* until the page is closed */ }
+        return did(true);
+      }
+      const said = d.patient ?? {};
+      if (recording && !(await visit.current?.finish(less))) return did(false, "The last visit could not be finished yet.");
+      follow.current = null; // the doctor has moved on: the last slip waits under "To sign"
+      const list = await refresh(), here = list.find((r) => r.id === place.current);
+      const fits = (r: Row) => r.state === "waiting" && (!said.name || walkIn(r.patient) || alike(r.patient.name, said.name));
+      const pick = !recording && here && fits(here) && (d.action === "start" || !!said.name) ? here
+        : said.name ? list.find((r) => r.state === "waiting" && alike(r.patient.name, said.name!)) : d.action === "next" ? list.find((r) => r.state === "waiting" && r.id !== place.current) : undefined;
+      let id = pick?.id, who = pick?.patient;
+      if (pick) {
+        const p = pick.patient, blank = Object.fromEntries(Object.entries(said).filter(([k, v]) => v !== undefined && (k === "name" ? walkIn(p) : (p as unknown as Record<string, unknown>)[k] === null || (p as unknown as Record<string, unknown>)[k] === "")));
+        if (Object.keys(blank).length) { who = { ...p, ...blank }; await put(`/v1/patients/${p.id}`, { name: who.name, age: who.age, sex: who.sex, phone: who.phone, no_recording: !!who.no_recording }); }
+      } else {
+        const v = await post<Visit>("/v1/patients", { name: said.name ?? "Walk-in patient", age: said.age ?? null, sex: said.sex ?? "", phone: said.phone ?? "" });
+        id = v.id; who = v.patient;
+      }
+      const same = id === place.current;
+      place.current = id!;
+      if (who!.no_recording) { if (!same) setOpen(id!); return did(false, `${who!.name} does not want to be recorded.`); }
+      begin.current = id!;
+      if (same) { begin.current = null; visit.current?.start(); } else setOpen(id!);
+      void refresh();
+      for (let i = 0; i < 80 && !ears.current.recording; i++) await new Promise((r) => window.setTimeout(r, 100)); // until the visit has taken over the sound since the command
+      if (ears.current.recording) ready();
+      return did(ears.current.recording, "The microphone did not start.");
+    } catch (e) {
+      return did(false, e instanceof ApiError ? e.message : "That did not work.");
+    }
+  };
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -105,15 +216,16 @@ export default function App() {
       </aside>
 
       <main>
+        <Scribe state={ear} note={note} recording={busy} asleep={asleep} dead={dead} heard={heard} reply={reply} level={level} onMic={(id) => void ears.current.change(id)} onOn={() => hearing(true)} onOff={() => hearing(false)} onWake={() => ears.current.wake(0, true)} />
         {error && <p className="note bad noprint" role="alert">{error}</p>}
         {open ? (
           <VisitView key={open} ref={visit} id={open} me={me} known={known} onBusy={setBusy} onChange={refresh} onNext={next}
-            onClinic={() => setClinic(true)} onGone={() => { setOpen(null); void refresh(); }} />
+            onFinished={onFinished} guarded={asleep && ear !== "off"} onMicOff={() => hearing(false)} onPrivate={goPrivate} onCalled={() => ears.current.wake(15, true)} mic={mic} early={early} begin={begin} onClinic={() => setClinic(true)} onGone={() => { setOpen(null); void refresh(); }} />
         ) : (
-          <NewPatient first={!rows.length} onAdded={(v: Visit) => { setOpen(v.id); void refresh(); }} />
+          <NewPatient first={!rows.length} spoken={heard?.action === "next" || heard?.action === "start" ? heard.patient : undefined} ears={ear !== "off"} onEars={() => hearing(true)} onAdded={(v: Visit) => { setOpen(v.id); void refresh(); }} />
         )}
       </main>
-      {clinic && <Clinic me={me} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={() => { setClinic(false); setOpen(null); first.current = true; void begin(); }} />}
+      {clinic && <Clinic me={me} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={() => { setClinic(false); setOpen(null); first.current = true; void load(); }} />}
     </div>
   );
 }

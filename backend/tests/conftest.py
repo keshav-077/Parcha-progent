@@ -32,6 +32,7 @@ def isolated(tmp_path, monkeypatch):
     if database:
         Base.metadata.drop_all(core.get_engine())
     core.init_db()
+    monkeypatch.setattr(work, "AGAIN", (0, 0))
     yield
     llm.set_llm(None)
     speech.set_transcriber(None)
@@ -43,8 +44,8 @@ def isolated(tmp_path, monkeypatch):
 class Writer:
     """Stands in for the language models: canned answers per task, or an outage."""
 
-    def __init__(self, extract=None, audit=None, amend=None, translate=None, guard=None, down=()):
-        self.answers = {"extract": extract or {}, "audit": {"problems": audit or []}, "amend": amend or {}, "translate": {"lines": translate or []}, "guard": guard or {}}
+    def __init__(self, extract=None, audit=None, amend=None, translate=None, guard=None, down=(), nodes=None, add=None):
+        self.answers = {"extract": extract or {}, "audit": {"problems": audit or [], "add": add}, "nodes": {"nodes": nodes or []}, "amend": amend or {}, "translate": {"lines": translate or []}, "guard": guard or {}}
         self.down, self.calls = set(down), []
 
     def run(self, task, system, user, schema):

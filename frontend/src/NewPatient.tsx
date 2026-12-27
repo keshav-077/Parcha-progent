@@ -1,9 +1,9 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { about, get, post, type Patient, type Visit } from "./api";
+import { about, get, post, type Patient, type Spoken, type Visit } from "./api";
 
 /** Three seconds at the counter: name, age, sex, Enter. */
-export default function NewPatient({ first, onAdded }: { first: boolean; onAdded: (v: Visit) => void }) {
+export default function NewPatient({ first, spoken, ears, onEars, onAdded }: { first: boolean; spoken?: Spoken; ears: boolean; onEars: () => void; onAdded: (v: Visit) => void }) {
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [sex, setSex] = useState("");
@@ -15,6 +15,13 @@ export default function NewPatient({ first, onAdded }: { first: boolean; onAdded
   const box = useRef<HTMLInputElement>(null);
 
   useEffect(() => box.current?.focus(), []);
+  useEffect(() => { // "Hey Scribe, next patient…": the slip fills while it is being said
+    if (!spoken) return;
+    if (spoken.name) setName(spoken.name);
+    if (spoken.age !== undefined && spoken.age !== null) setAge(String(spoken.age));
+    if (spoken.sex) setSex(spoken.sex);
+    if (spoken.phone) setPhone(spoken.phone);
+  }, [spoken]);
   useEffect(() => {
     const q = name.trim() || phone.trim();
     if (q.length < 2) { setFound([]); return; }
@@ -32,7 +39,9 @@ export default function NewPatient({ first, onAdded }: { first: boolean; onAdded
   return (
     <section className="counter">
       <h1>{first ? "Who is your first patient?" : "Who is next?"}</h1>
-      <form className="slip" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void add(name); }}>
+      {ears ? <p className="aloud">Say <b>“Hey Scribe, next patient Ravi Kumar, 45, male”</b> and start talking. Or type it here.</p>
+        : <button className="aloud" onClick={onEars}><Mic size={20} /> <span><b>Start OPD, hands-free</b><small>One tap in the morning. Then “Hey Scribe, next patient…” does the rest.</small></span></button>}
+      <form className={spoken && Object.keys(spoken).length ? "slip filling" : "slip"} onSubmit={(e) => { e.preventDefault(); if (name.trim()) void add(name); }}>
         <label className="wide">Name<input ref={box} value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} /></label>
         <label className="short">Age<input value={age} inputMode="decimal" onChange={(e) => setAge(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))} /></label>
         <fieldset><legend>Sex</legend>{[["M", "Male"], ["F", "Female"], ["O", "Other"]].map(([v, l]) => (

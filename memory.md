@@ -234,6 +234,25 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - Only a tap turns listening on again, because hearing "resume" would need an open microphone.
 - Found with real speech: when the language changes suddenly, the live model can skip a sentence, repeat the last one or invent text. Words count only once they hold still; otherwise Whisper on Groq hears that gap.
 - The check has its own model order (`GUARD_ROUTE`) so it does not use up the allowance of the model that writes first.
-- Decided by the user: the "start once a day" idea (no start and stop for each patient) is postponed.
+- Decided by the user: the "start once a day" idea (no start and stop for each patient) is postponed. Built later the same day, see section 11.
 - Rules added after running with working AI judges: once "Hey Scribe" is heard, doubt becomes a question, never silence; if both listeners are busy the doctor is told; words that arrive late after a break are cut from before the break. A question nobody answered is held, one "yes" to two questions is asked about, and food timing the model left out is read from the words.
 - Free-tier limits distort results: run the benchmark suites one at a time.
+
+## 11. Hands-free OPD and the coverage check, 27 December 2026
+
+- Asked for by the user: use CDR, do not give the doctor work, fill name, age and sex from the talk, start by voice.
+- Wake word: sherpa-onnx keyword spotting compiled to WebAssembly, `frontend/public/wake`. Open vocabulary, no training. First version (English model, one listener started after a clean pause) heard 45 of 45 computer clips in the browser and failed with the user's real microphone: its noise suppression sends exact silence between words, and real rooms give no clean pause. Now: model zh-en 3M (2025-12-20) with phonemes, overlapping listeners every 0.4 s, sound brought to one loudness, raw microphone. In the browser, 23 clips each: normal 23, very quiet voice 22, loud fan 23, background talk 23, strong echo 15, harsh noise gate 10. False alarms: 8 in 34 minutes of non-stop talk, so a wake only counts if "Hey Scribe" is also in the words, or the badge was tapped.
+- Live command: `/v1/scribe` streams the seconds after the wake word to the live recogniser; `commands.quick` reads action, name, age, sex and phone by rules on every update, so the slip fills while the doctor speaks and no writing model is needed.
+- Building it: sherpa-onnx v2.0.4, `build-wasm-simd-kws.sh`, emsdk 4.0.23, needs CMake 3.24 or newer (the image has an older one and fails with "fst/fst.h not found").
+- `/v1/command` understands the few seconds after the wake word; name, age, sex and phone must be in the words that were heard.
+- CDR differs from the paper on purpose: the paper adds everything and loses precision. Here rules decide, and a medicine is only ever a question. SapBERT was replaced by word matching plus the reviser itself, to keep the container small.
+- Changed from the first proposal: signing does not start the next recording, because the last patient is still in the room.
+- `PageIn.seen` and `page.grew`: the second reading adds facts while the doctor may be typing, and neither side loses anything.
+
+## 12. Scribe, the voice assistant, 27 December 2026
+
+- Asked for by the user: any request in any words, answers by voice, asks for missing details at the end, no touch. Decided by the user: signing by voice after a read-back, and "Hey Scribe, continue" after private.
+- `audio/assistant.py` is the list of actions and every check. `api/talk.py` is one conversation: the live recogniser shows the words and proves what was said; Gemini Live (`assistant_models`) understands and speaks. The page carries out actions with the same functions as its buttons.
+- Found while testing: the model answers general medical questions and sometimes rambles after its question (once with veterinary advice). So a reply that used nothing from the app is held back and checked before it is heard, and every reply ends at its first question mark or 30 words.
+- While a visit is recorded, the talk with Scribe is replaced by silence (`/aside`), and the older privacy guard is told to stand aside.
+- `commands.quick` (rules) still fills the slip live, makes "go private" instant, and runs start, next, finish and private when the voice model is down.

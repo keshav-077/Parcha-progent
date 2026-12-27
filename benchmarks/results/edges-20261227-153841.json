@@ -1,0 +1,438 @@
+[
+ {
+  "name": "nurse-other-patient",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 3 days",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Cough since yesterday",
+     "lines": [
+      6,
+      7
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Doctor, the other patient in bed 8 is breathless, saturation 86.",
+   "Has he been reviewed? Start oxygen and give Deriphyllin.",
+   "Yes doctor."
+  ],
+  "worries": []
+ },
+ {
+  "name": "mixed-sentence",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Body pain × 2 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever × 2 days",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650",
+     "held": true,
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "“Dolo 650 mg”: whose is this? It was not clear",
+   "The draft includes 'Dolo 650' twice a day for 3 days, but no medicine was mentioned in the transcript.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Sister, give bed 4 his insulin twenty units, and you madam take Dolo 650 twice a day after food for three days."
+  ],
+  "worries": []
+ },
+ {
+  "name": "result-unclear-whose",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache × 2 days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No vomiting",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r3",
+     "text": "Sugar 380",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Sugar 380”: whose is this? It was not clear",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "whose-diabetes",
+  "wrong": [
+   "page lacks /\"text\": \"diabetes\"/"
+  ],
+  "page": {
+   "history": [
+    {
+     "id": "sh1",
+     "text": "Father has diabetes for 10 years",
+     "lines": [
+      3
+     ],
+     "added": true
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "question-no-answer",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Cold × 2 days",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Chest is clear",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "ambiguous-yes",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest pain",
+     "lines": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Breathlessness",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "ECG",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "“Yes.”: to which question? Is there chest pain or is there breathlessness?",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tablet-500",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever, Took 500 tablet, no relief",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Taking Tablet 500 500",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "sh1",
+     "text": "Taking 500, Name not remembered",
+     "lines": [
+      1,
+      3
+     ],
+     "added": true
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "The draft says 'Taking Tablet 500 500' but the patient only said they took one tablet.",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "refused-request",
+  "wrong": [],
+  "page": {
+   "advice": [
+    {
+     "id": "v1",
+     "text": "Avoid tea in the evening and sleep on time",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "options-discussed",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "sc1",
+     "text": "No antibiotic needed",
+     "lines": [
+      1
+     ],
+     "added": true
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Cetirizine",
+     "generic": "Cetirizine",
+     "form": "tablet",
+     "strength": "10 mg",
+     "dose": "1 tablet",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "five days",
+     "heard": "Cetirizine 10 mg at night for five days",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "bye-next-patient",
+  "wrong": [],
+  "page": {
+   "advice": [
+    {
+     "id": "v1",
+     "text": "Take rest",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "come back in three days",
+    "date": "2026-12-30",
+    "lines": [
+     1
+    ]
+   }
+  },
+  "told": [
+   "Another patient seems to start at “Next. Haan, baithiye. Kya hua?”. Only the first part is written here",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Next. Haan, baithiye. Kya hua?",
+   "Mujhe sugar hai, pair mein sunn rehta hai.",
+   "Metformin 500 subah shaam ek mahina."
+  ],
+  "worries": []
+ },
+ {
+  "name": "wrong-sex",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Missed periods × 2 months",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Doxy",
+     "generic": "Doxycycline",
+     "strength": "100 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "duration": "5 days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t4",
+     "text": "Pregnancy test",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Doxy: check she is not pregnant, or review it in pregnancy",
+   "Doctor prescribed Doxy for a pregnant patient with missed periods and vomiting.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "left-right-conflict",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Right knee pain × 1 week",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f2",
+     "text": "Left knee is swollen, tender",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "X-ray of the left knee",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Right knee or left knee? Both are on the page",
+   "No diagnosis was said",
+   "Patient said right knee hurts, draft says right knee pain × 1 week. Wait, line 1 says right knee hurts for a week, draft says Right knee pain × 1 week. Actually patient said right knee, doctor examined left knee. Let's check: complaint is r"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

@@ -144,7 +144,7 @@ def _conflicts(rx: Rx, add) -> None:
             add("must", "side", f"Right {part} or left {part}? Both are on the page", items[0].id, "", part, [n for x in items for n in x.lines])
 
 
-def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *, sex: str = "", unclear: list[dict] | None = None, handover: dict | None = None, drafted: str = "") -> list[Check]:
+def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *, sex: str = "", unclear: list[dict] | None = None, handover: dict | None = None, differs: str = "", drafted: str = "") -> list[Check]:
     out: dict[str, Check] = {}
     by_n = {x.n: x for x in lines}
     everything_said = " ".join(x.text for x in lines if not x.left_out)
@@ -160,6 +160,8 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
             add("must", "next_patient", f"Another patient seems to start at “{words}”. Only the first part is written here", "", "", handover["from"], [handover["from"]], can_confirm=False)
         else:
             add("must", "next_patient", f"Did another patient start at “{words}”?", "", "", handover["from"], [handover["from"]], can_confirm=False)
+    if differs:
+        add("must", "differs", differs, "", "", differs)
     spoken = [x for x in lines if x.text.strip()]
     others = [x for x in spoken if x.left_out and x.left_out not in ("Next patient", "Earlier patient")]
     if len(spoken) >= 3 and len(others) >= 0.6 * len(spoken) and not (rx.medicines or rx.complaints):
@@ -168,6 +170,9 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
         for x in part:
             if x.held:
                 words = x.text if name != "medicines" else f"{x.name} {x.strength}".strip()
+                if name == "medicines" and x.added:
+                    add("must", "add_medicine", f"{words}: the doctor seems to have said this too. Prescribe it?", x.id, "name", words, x.lines, [Choice(label="Yes, add it", keep=[x.id]), Choice(label="No, leave it out", drop=[x.id])], False)
+                    continue
                 if name in ("complaints", "history") and unanswered(x.lines, lines):
                     add("must", "no_answer", f"“{words}” was asked about, but no answer was heard", x.id, name, words, x.lines, [Choice(label="They have it", keep=[x.id]), Choice(label="Leave it out", drop=[x.id])], False)
                     continue
@@ -192,10 +197,12 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
                 add("must", "one_yes", f"“{x.text.strip()[:40]}”: to which question? {' / '.join(q[-70:] for q in asked)}", "", "", x.text + "".join(asked), [*(y.n for y in before), x.n])
     _conflicts(rx, add)
 
-    active = [m for m in rx.medicines if m.action != "stop" and (m.name.strip() or m.generic.strip())]
+    active = [m for m in rx.medicines if m.action != "stop" and not (m.held and m.added) and (m.name.strip() or m.generic.strip())]
     known = {m.id: formulary.lookup(m.name) or formulary.lookup(m.generic) for m in rx.medicines}
 
     for m in rx.medicines:
+        if m.held and m.added:
+            continue  # one question at a time: first whether it is wanted at all
         label, match = m.name or "This medicine", known[m.id]
         said = " ".join(by_n[n].text for n in m.lines if n in by_n)
         if said and m.action != "new":  # "continue the BP tablet": its name was said earlier
@@ -348,6 +355,8 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
             continue  # already removed or rewritten by the doctor
         if rx.allergy_status == "none" and "allerg" in f.message.lower():
             continue  # it is recorded, in its own place on the sheet
+        if f.kind == "not_said" and re.match(r"(?i)no\b", item.text if hasattr(item, "text") else ""):
+            continue  # how a denial was worded is not worth the doctor's time
         serious = f.kind in ("not_said", "wrong_person") or (f.kind == "wrong" and item in [*rx.medicines, *rx.allergies, *rx.tests])
         serious = serious or (f.kind == "missed" and re.search(r"(?i)allerg|pregnan", f.message) is not None)
         if f.kind == "wrong" and item in rx.medicines and _already_there(f.should_be, item):

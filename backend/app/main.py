@@ -1,9 +1,11 @@
 """Parcha: the API, the audio socket, the background worker and the built web app in one process."""
 import asyncio
 import csv
+import gzip
 import io
 import logging
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -13,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 
-from app.api import auth, live, visits
+from app.api import auth, live, talk, visits
 from app.api.visits import ApiError
 from app.audio import journal
 from app.config import SAMPLE_RATE, get_settings
@@ -72,7 +74,7 @@ async def headers(request: Request, call_next):
     response.headers.update({
         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
         "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
-        "Content-Security-Policy": "default-src 'self'; connect-src 'self' ws: wss:; media-src 'self' blob:; worker-src 'self' blob:; "
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ws: wss:; media-src 'self' blob:; worker-src 'self' blob:; "
                                    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
     })
     if get_settings().is_production:
@@ -138,6 +140,12 @@ class ForgetIn(BaseModel):
     seconds: int = Field(60, ge=5, le=600)
 
 
+class AsideIn(BaseModel):
+    epoch: int = Field(ge=0)
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+
+
 class SplitIn(BaseModel):
     use: Literal["first", "second", "all", "move"]
 
@@ -150,6 +158,7 @@ class PageIn(BaseModel):
     version: int
     rx: Rx
     ok: list[str] = Field(default_factory=list, max_length=200)
+    seen: list[str] | None = Field(None, max_length=200)
 
 
 class SignIn(BaseModel):
@@ -270,7 +279,7 @@ def register(date: str = "", clinic: str = Clinic):
         for v in db.scalars(select(Visit).where(Visit.tenant_id == clinic, Visit.day == chosen, Visit.state == "signed").order_by(Visit.token)):
             rx, p = Rx.model_validate(visits.signed(db, v)[1]["rx"]), visits.row(db, v)["patient"]
             meds = "; ".join(" ".join(x for x in (m.name, m.strength, m.pattern or m.frequency, m.duration) if x) for m in rx.medicines)
-            writer.writerow([safe(c) for c in (v.token, p["name"], p.get("age"), p.get("sex"), p.get("phone"), "; ".join(i.text for i in rx.complaints),
+            writer.writerow([safe(c) for c in (v.token, p["name"], p.get("age"), p.get("sex"), p.get("phone"), "; ".join(i.text for i in rx.complaints if not i.quiet),
                                               "; ".join(i.text for i in rx.diagnosis), meds, "; ".join(i.text for i in rx.tests), rx.follow_up.text)])
     return Response("\ufeff" + out.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="opd-{chosen}.csv"'})
 
@@ -331,6 +340,24 @@ def finish(visit_id: str, body: FinishIn, clinic: str = Clinic):
     return act(clinic, visit_id, visits.finish, body.final_sample, body.captured)
 
 
+@app.post("/v1/visits/{visit_id}/ahead")
+def ahead(visit_id: str, clinic: str = Clinic):
+    """The page so far, while they are still talking. Shown as a preview; finishing uses it if nothing was said since."""
+    auth.limit("ahead:" + clinic, 20, 600)
+    with transaction() as db:
+        visits.load(db, clinic, visit_id)
+    try:
+        return {"ahead": work.look_ahead(visit_id)}
+    except (LLMError, speech.SpeechUnavailable):
+        return {"ahead": None}
+
+
+@app.post("/v1/visits/{visit_id}/aside")
+def aside(visit_id: str, body: AsideIn, clinic: str = Clinic):
+    """What the doctor said to Scribe during the visit is not part of the visit: that stretch becomes silence."""
+    return act(clinic, visit_id, visits.aside, body.epoch, body.start, body.end)
+
+
 @app.post("/v1/visits/{visit_id}/split")
 def split(visit_id: str, body: SplitIn, clinic: str = Clinic):
     return act(clinic, visit_id, visits.split, body.use)
@@ -380,7 +407,7 @@ def typed(visit_id: str, body: TextIn, clinic: str = Clinic):
 
 @app.put("/v1/visits/{visit_id}/rx")
 def save(visit_id: str, body: PageIn, clinic: str = Clinic):
-    return act(clinic, visit_id, visits.save, body.version, body.rx, body.ok)
+    return act(clinic, visit_id, visits.save, body.version, body.rx, body.ok, body.seen)
 
 
 def _amend(clinic: str, visit_id: str, instruction: str) -> dict:
@@ -481,6 +508,11 @@ def audio_clip(visit_id: str, start: float, end: float, clinic: str = Clinic):
     return Response(journal.to_wav(pcm), media_type="audio/wav")
 
 
+@app.websocket("/v1/assistant")
+async def assistant_stream(ws: WebSocket):
+    await talk.scribe(ws)
+
+
 @app.websocket("/v1/visits/{visit_id}/audio-stream")
 async def audio_stream(ws: WebSocket, visit_id: str):
     await live.audio(ws, visit_id)
@@ -488,6 +520,23 @@ async def audio_stream(ws: WebSocket, visit_id: str):
 
 if STATIC.is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+    @lru_cache(maxsize=8)
+    def squeezed(file: Path, changed: float) -> bytes:
+        return gzip.compress(file.read_bytes(), 6)
+
+    @app.get("/wake/{name}")
+    def wake_word(name: str, request: Request):
+        """The on-device wake word: 18 MB, sent at a third of that and kept by the browser."""
+        file = (STATIC / "wake" / name).resolve()
+        if not file.is_file() or not file.is_relative_to(STATIC):
+            return JSONResponse({"code": "NOT_FOUND", "message": "Not found."}, 404)
+        kind = {".js": "text/javascript", ".wasm": "application/wasm", ".txt": "text/plain"}.get(file.suffix, "application/octet-stream")
+        # Scripts are asked for again each time, so an update never meets an old half. The two large files keep for a week.
+        kept = {"Cache-Control": "no-cache" if file.suffix == ".js" else "public, max-age=604800", "Vary": "Accept-Encoding"}
+        if "gzip" in request.headers.get("accept-encoding", ""):
+            return Response(squeezed(file, file.stat().st_mtime), media_type=kind, headers=kept | {"Content-Encoding": "gzip"})
+        return FileResponse(file, media_type=kind, headers=kept)
 
     @app.get("/{path:path}")
     def web(path: str):

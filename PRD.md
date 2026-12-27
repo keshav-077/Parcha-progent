@@ -55,7 +55,7 @@ The default MVP has no mandatory paid API or model-training cost; local compute,
 
 - No autonomous diagnosis, treatment recommendation, prescription generation, order placement, triage or medical advice.
 - No patient identification by biometrics, voiceprint, inferred name or demographics.
-- No always-on recording between consultations or automatic new-patient recording without identity and consent.
+- No always-on recording between consultations or automatic new-patient recording without identity and consent. (27 December 2026: a spoken "Hey Scribe" may start a visit. The wake word is recognised on the device, so nothing is recorded or sent between consultations.)
 - No reconstruction of unspoken exams, private discussions, lost audio or unsupported medications.
 - No real EMR write, billing, insurance, specialty guideline RAG, cross-patient analytics, mobile app or live multimodal sensing in first demo.
 - No promise of perfect transcription, diarization, CDR recall, legal compliance or readiness for real patient use.

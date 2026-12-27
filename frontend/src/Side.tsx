@@ -98,7 +98,7 @@ export default function Side({ visit, rx, known, picked, onPick, onChange, onSay
           {c.choices.map((x) => <button key={x.label} onClick={() => onChange(answer(rx, x))}>{x.label}</button>)}
           {m && <Fix c={c} m={m} known={known} fix={fix} />}
           {m && c.level === "must" && ["allergy", "allergy_rel", "duplicate", "two_nsaid", "pair", "condition", "child", "not_doctor"].some((k) => c.id.startsWith(`${k}:`)) && <button onClick={() => onChange({ ...rx, medicines: rx.medicines.filter((x) => x.id !== m.id) })}>Remove {m.name}</button>}
-          {c.can_confirm && <button className="fine" onClick={() => confirm(c)}><Tick size={14} /> {c.id.startsWith("allergy:") ? "Give it anyway" : "It is fine"}</button>}
+          {c.can_confirm && c.level === "must" && <button className="fine" onClick={() => confirm(c)}><Tick size={14} /> {c.id.startsWith("allergy:") ? "Give it anyway" : "It is fine"}</button>}
           {c.lines.length > 0 && <button className="link" onClick={() => onPick(c.lines)}>What was said</button>}
         </div>
       </li>
@@ -108,11 +108,12 @@ export default function Side({ visit, rx, known, picked, onPick, onChange, onSay
   return (
     <aside className="side noprint" aria-label="Checks and conversation">
       <section className="checks" aria-live="polite">
-        <h2>{must.length ? `Needs you (${must.length})` : "Nothing is blocking you"}{visit.checking && <span><LoaderCircle size={13} className="spin" /> second check</span>}</h2>
+        <h2>{must.length ? `Needs you (${must.length})` : "Nothing for you to do"}{visit.checking && <span><LoaderCircle size={13} className="spin" /> second reading</span>}</h2>
         {visit.second_look === "unavailable" && <p className="quiet">The second check could not run this time. Please read the prescription closely.</p>}
         {(visit.lost ?? 0) >= 1 && <p className="note">About {Math.round(visit.lost!)} seconds of the recording were lost. Something may be missing.</p>}
+        {(visit.added ?? 0) > 0 && <p className="quiet">The second reading added {visit.added} thing{visit.added! > 1 ? "s" : ""} the first one missed.</p>}
         <ul>{must.map(row)}</ul>
-        {look.length > 0 && <details open={!must.length || look.length < 3}><summary>Worth a glance ({look.length}) <ChevronDown size={14} /></summary><ul>{look.map(row)}</ul></details>}
+        {look.length > 0 && <details><summary>For your information ({look.length}) <ChevronDown size={14} /></summary><ul>{look.map(row)}</ul></details>}
       </section>
 
       <form className="say" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void say({ text }); }}>

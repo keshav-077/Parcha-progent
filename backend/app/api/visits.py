@@ -10,13 +10,15 @@ from app.config import SAMPLE_RATE, get_settings
 from app.db.core import add_revision, latest, new_id, pack, unpack
 from app.db.models import AudioFrame, Epoch, Event, Job, Patient, Tenant, Visit, ts
 from app.jobs import runner
-from app.rx import checks
+from app.rx import checks, cover
 from app.rx.extract import Finding
 from app.rx.schema import Line, Rx
-from app.rx.work import last_signed
+from app.rx.work import drop_ahead, last_signed
 
 IST = timezone(timedelta(hours=5, minutes=30))
 OPEN = ("recording", "paused")
+LABELS = {"doctor": "doctor", "dr": "doctor", "clinician": "doctor", "physician": "doctor", "patient": "patient", "pt": "patient", "nurse": "staff", "sister": "staff", "staff": "staff",
+          "mother": "attendant", "father": "attendant", "wife": "attendant", "husband": "attendant", "son": "attendant", "daughter": "attendant", "attendant": "attendant", "family": "attendant"}
 
 
 class ApiError(Exception):
@@ -102,6 +104,7 @@ def pause(db: Session, visit: Visit, epoch_no: int, cutoff: int | None, origin: 
     if visit.state not in OPEN:
         return None
     visit.state = "paused"
+    drop_ahead(db, visit.id)  # it may hold words that are about to be withdrawn
     epoch = journal.get_epoch(db, visit.id, epoch_no) if epoch_no else None
     at = journal.seal_epoch(db, epoch, cutoff) if epoch else None
     log(db, visit, "recording.off", stretch=epoch_no, at=at, by=origin)
@@ -123,6 +126,12 @@ def forget(db: Session, visit: Visit, seconds: int) -> dict:
     gone = seconds - max(0, left) / SAMPLE_RATE
     log(db, visit, "recording.forgotten", seconds=round(gone))
     return {"cuts": cuts, "forgotten": round(gone, 1)}
+
+
+def aside(db: Session, visit: Visit, epoch_no: int, start: int, end: int) -> None:
+    if visit.state in OPEN and 0 <= start < end:
+        journal.silence(db, visit.id, epoch_no, start, min(end, start + 150 * SAMPLE_RATE))
+        drop_ahead(db, visit.id)
 
 
 def split(db: Session, visit: Visit, use: str) -> dict | None:
@@ -215,7 +224,7 @@ def typed(db: Session, visit: Visit, text: str) -> None:
         label, _, rest = raw.partition(":")
         spoken = rest.strip() if rest.strip() and len(label) <= 24 and not any(c.isdigit() for c in label[-2:]) else raw.strip()
         who = names.setdefault(label.strip().lower(), label.strip()) if spoken != raw.strip() else ""
-        lines.append(Line(n=len(lines) + 1, speaker=who, text=spoken))
+        lines.append(Line(n=len(lines) + 1, speaker=who, role=LABELS.get(who.lower().rstrip("."), "unknown"), text=spoken))
     if not lines:
         raise ApiError(400, "EMPTY", "There is no text to read.")
     visit.source = "text"
@@ -245,15 +254,19 @@ def checks_for(db: Session, visit: Visit, rx: Rx) -> list:
     patient = unpack(db.get(Patient, visit.patient_id).data)
     return checks.run(rx, [Line.model_validate(x) for x in data.get("lines", [])],
                       [Finding.model_validate(x) for x in data.get("findings", [])], patient.get("age"),
-                      sex=patient.get("sex", ""), unclear=data.get("unclear"), handover=data.get("handover"), drafted=json.dumps(data.get("draft", {}), ensure_ascii=False))
+                      sex=patient.get("sex", ""), unclear=data.get("unclear"), handover=data.get("handover"), differs=data.get("differs", ""), drafted=json.dumps(data.get("draft", {}), ensure_ascii=False))
 
 
-def save(db: Session, visit: Visit, version: int, rx: Rx, ok: list[str]) -> None:
+def save(db: Session, visit: Visit, version: int, rx: Rx, ok: list[str], seen: list[str] | None = None) -> None:
+    """`seen`: additions of the coverage check this window has shown. Others are put in, so neither side loses anything."""
     if visit.state != "ready":
         raise ApiError(409, "STATE", "This prescription is signed. Choose Edit to change it." if visit.state == "signed" else "The prescription is not ready yet.")
-    if version != visit.version:
+    grew = unpack(visit.page).get("grew")
+    if version != visit.version and not (grew and version == grew["from"] == visit.version - 1):
         raise ApiError(409, "STALE", "This prescription was changed in another window. It has been reloaded.")
-    visit.page, visit.version = pack({"rx": rx.model_dump(), "ok": sorted(set(ok))[:200]}), visit.version + 1
+    if grew and seen is not None:
+        rx = cover.put(rx, Rx.model_validate(grew["rx"]), set(seen))
+    visit.page, visit.version = pack({"rx": rx.model_dump(), "ok": sorted(set(ok))[:200]} | ({"grew": grew} if grew else {})), visit.version + 1
 
 
 def repeat_last(db: Session, visit: Visit) -> None:
@@ -295,6 +308,12 @@ def reopen(db: Session, visit: Visit) -> None:
     if visit.state != "signed":
         raise ApiError(409, "STATE", "This prescription is not signed.")
     visit.state = "ready"
+    data = analysis_of(db, visit)
+    if late := data.pop("late_rx", None):  # found by the second reading after the signature
+        page = unpack(visit.page)
+        visit.page = pack(page | {"rx": cover.put(Rx.model_validate(page["rx"]), Rx.model_validate(late)).model_dump()})
+        visit.version += 1
+        add_revision(db, visit.id, "analysis", data | {"late": 0, "added": data.get("late", 0)})
     log(db, visit, "reopened")
 
 
@@ -303,6 +322,11 @@ def signed(db: Session, visit: Visit):
     if visit.state != "signed" or rev is None:
         raise ApiError(409, "UNSIGNED", "Sign the prescription first.")
     return rev, unpack(rev.payload)
+
+
+def _ids(rx: Rx) -> list[str]:
+    out = [x.id for part in (*cover.LISTS, "allergies", "medicines") for x in getattr(rx, part)] + [f"vital:{v.name}" for v in rx.vitals]
+    return [*out, *(["follow_up"] if rx.follow_up.text else []), *(["allergy_status"] if rx.allergy_status == "none" else [])]
 
 
 def row(db: Session, visit: Visit) -> dict:
@@ -321,9 +345,10 @@ def view(db: Session, visit: Visit) -> dict:
         out["last"] = {"date": datetime.fromtimestamp(when, UTC).astimezone(IST).date().isoformat(), "rx": last.model_dump()}
     if visit.page and visit.state in ("ready", "signed"):
         page = unpack(visit.page)
+        out["grew"] = _ids(Rx.model_validate(page["grew"]["rx"])) if page.get("grew") else []
         rx, data = Rx.model_validate(page["rx"]), analysis_of(db, visit)
         out |= {"rx": rx.model_dump(), "ok": page["ok"], "checks": [c.model_dump() for c in checks_for(db, visit, rx)], "worries": data.get("worries", []),
-                "second_look": data.get("second_look"), "two_patients": bool(data.get("handover")) and not data["handover"].get("answered"), "lost": data.get("lost", 0), "pauses": data.get("pauses", 0)}
+                "second_look": data.get("second_look"), "filled": data.get("filled", []), "added": data.get("added", 0), "late": data.get("late", 0), "two_patients": bool(data.get("handover")) and not data["handover"].get("answered"), "lost": data.get("lost", 0), "pauses": data.get("pauses", 0)}
         out["lines"] = data.get("lines", [])
         out["has_audio"] = db.scalar(select(func.count()).select_from(AudioFrame).where(AudioFrame.visit_id == visit.id)) > 0
         rev = latest(db, visit.id, "signed")

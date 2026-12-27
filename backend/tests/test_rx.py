@@ -1,10 +1,12 @@
+from datetime import date
+
 import pytest
 from app.providers.speech import _cut_commands, to_lines
-from app.rx import checks, render
+from app.rx import checks, cover, person, render
 from app.rx.build import build, period_days
-from app.rx.extract import Finding, audit
+from app.rx.extract import Finding, Node, audit
 from app.rx.formulary import lookup
-from app.rx.schema import HeardVisit, Line, Medicine, Rx
+from app.rx.schema import HeardPerson, HeardVisit, Line, Medicine, Rx
 from app.rx.translit import sounds_in
 from conftest import Writer
 
@@ -168,7 +170,7 @@ def test_unknown_names_are_not_guessed():
 
 def test_second_look_must_give_the_right_value():
     w = Writer(audit=[{"kind": "wrong", "item": "m1", "message": "not explicit"}, {"kind": "wrong", "item": "m1", "message": "3 days", "should_be": "3 days"}, {"kind": "missed", "message": "allergy"}])
-    assert [f.message for f in audit(w, lines(("A", "x")), '{"duration": "5 days"}')] == ["3 days", "allergy"]
+    assert [f.message for f in audit(w, lines(("A", "x")), '{"duration": "5 days"}')[0]] == ["3 days", "allergy"]
 
 
 def test_second_look_is_dropped_once_the_doctor_rewrites_the_line():
@@ -246,7 +248,7 @@ def test_a_question_nobody_answered_is_not_a_no():
 def test_doubt_and_conditions_are_kept():
     rx, _, _ = draft({"complaints": [{"text": "Fever", "since": "last night", "certainty": "possible", "detail": "not checked", "lines": [1]}], "tests": [{"text": "MRI", "condition": "if not better", "lines": [2]}],
                       "medicines": [{"name": "Azithral", "strength": "500", "frequency": "OD", "duration": "3 days", "condition": "if fever continues after 2 days", "lines": [2]}]}, ("B", "maybe fever"), ("A", "MRI if not better. Azithral 500"))
-    assert rx.complaints[0].text == "Possible fever since night, not checked" and rx.tests[0].text == "MRI (if not better)"
+    assert rx.complaints[0].text == "Possible fever since last night, not checked" and rx.tests[0].text == "MRI (if not better)"
     assert rx.medicines[0].note == "Start only if fever continues after 2 days"
 
 
@@ -442,3 +444,129 @@ def test_when_needed_in_hinglish():
 def test_one_yes_to_two_questions_is_asked_about(asked, reply, asks):
     rx, ln, _ = draft({}, ("A", asked), ("B", reply))
     assert any("to which question?" in m for m in warn(rx, ln, level="must")) is asks
+
+
+# ---- nothing that was said goes missing, and nothing else gets in -----------------------------
+
+
+def extra(heard, *pairs, on=None):
+    """What the coverage check may put on the page `on`, for these lines."""
+    rx, ln, _ = draft(heard, *pairs)
+    return cover.additions(rx, ln, on or Rx())
+
+
+SMOKE = [("A", "Do you smoke?"), ("B", "About a pack a day, 10 to 15 years"), ("A", "Do you drink?"), ("B", "No")]
+
+
+def test_a_missed_habit_is_added_by_itself_and_kept_off_the_printed_paper():
+    new, doubts = extra({"habits": [{"text": "Smokes about a pack a day for 10 to 15 years", "lines": [1, 2]}]}, *SMOKE)
+    assert [h.text for h in new.history] == ["Smokes about a pack a day for 10 to 15 years"] and new.history[0].added and new.history[0].quiet and not doubts
+
+
+def test_a_no_never_becomes_a_yes():
+    new, _ = extra({"habits": [{"text": "Drinks alcohol", "lines": [3, 4]}], "conditions": [{"text": "Diabetes", "lines": [3]}]}, *SMOKE)
+    assert not new.history
+
+
+def test_an_added_number_must_have_been_spoken():
+    new, doubts = extra({"habits": [{"text": "Smokes 20 cigarettes a day", "lines": [1, 2]}]}, *SMOKE)
+    assert not new.history and doubts
+
+
+def test_a_diagnosis_from_the_patient_is_not_added():
+    assert not extra({"diagnosis": [{"text": "Typhoid", "lines": [1]}]}, ("B", "It is typhoid I think"), ("A", "Hmm"))[0].diagnosis
+
+
+def test_what_the_page_already_says_is_not_repeated():
+    have = Rx(complaints=[{"id": "c1", "text": "Hearing loss, left side", "lines": [1]}, {"id": "c2", "text": "No fever, no cough", "lines": [2]}])
+    new, _ = extra({"complaints": [{"text": "Hearing reduced on the left side", "lines": [1]}, {"text": "Dizziness", "lines": [1]}], "denied": [{"text": "fever", "lines": [2]}, {"text": "rash", "lines": [2]}]},
+                   ("B", "My hearing has gone down and I feel dizzy"), ("B", "No fever, no cough, no rash"), ("A", "ok"), on=have)
+    assert [c.text for c in new.complaints] == ["Dizziness", "No rash"]
+
+
+def test_a_missed_medicine_is_one_question_never_a_silent_addition():
+    new, _ = extra({"medicines": [{"name": "Pan", "strength": "40", "frequency": "OD", "lines": [1]}]}, ("A", "Take Pan 40 once a day"), ("B", "ok"))
+    rx = cover.put(Rx(), new)
+    asked = checks.run(rx, lines(("A", "Take Pan 40 once a day")), [], 40)
+    must = [c for c in asked if c.level == "must"]
+    assert rx.medicines[0].held and [c.id.split(":")[0] for c in must] == ["add_medicine"] and [c.label for c in must[0].choices] == ["Yes, add it", "No, leave it out"]
+
+
+def test_additions_do_not_come_back_after_the_doctor_removed_them():
+    new, _ = extra({"habits": [{"text": "Smokes about a pack a day for 10 to 15 years", "lines": [1, 2]}]}, *SMOKE)
+    assert cover.put(Rx(), new).history and not cover.put(Rx(), new, {new.history[0].id}).history
+
+
+def test_the_concept_list_points_only_at_gaps():
+    rx = Rx(complaints=[{"id": "c", "text": "Chest pain since last night", "lines": [1]}])
+    nodes = [Node(text="Chest pain began last night", lines=[1]), Node(text="Smokes a pack a day", lines=[2]), Node(text="Bed 4 has fever", lines=[3])]
+    ln = lines(("B", "a"), ("B", "b"), ("A", "c"))
+    ln[2].left_out = "bed 4"
+    assert [n.text for n in cover.uncovered(nodes, rx, ln)] == ["Smokes a pack a day"]
+
+
+def test_nkda_is_no_allergy_and_last_night_stays_last_night():
+    rx, _, _ = draft({"allergies": [{"to": "NKDA", "lines": [1]}], "complaints": [{"text": "chest pain", "since": "last night", "lines": [1]}, {"text": "Breathless", "since": "since the pain started", "lines": [1]}, {"text": "Fever", "since": "last 3 days", "lines": [1]}]}, ("B", "I have NKDA allergy"))
+    assert rx.allergy_status == "none" and not rx.allergies and [c.text for c in rx.complaints] == ["Chest pain since last night", "Breathless since the pain started", "Fever × 3 days"]
+
+
+# ---- the patient's own details ----------------------------------------------------------------
+
+
+def said(text, **kw):
+    return person.spoken(HeardPerson(lines=[1], **kw), lines(("B", text)), doctor="Dr Anil Rao", today=date(2026, 12, 27))
+
+
+@pytest.mark.parametrize(("text", "heard", "want"), [
+    ("Sure 39, I'm a male.", {"age": 39, "sex": "M"}, {"age": 39, "sex": "M"}),
+    ("My name is ravi kumar", {"name": "ravi kumar", "sex": "M"}, {"name": "Ravi Kumar"}),  # the sex was guessed from the name
+    ("నా పేరు లక్ష్మి, వయసు 32", {"name": "Lakshmi", "age": 32}, {"name": "Lakshmi", "age": 32}),
+    ("मेरा नाम रमेश है, मैं 45 साल का हूँ", {"name": "Ramesh", "age": 45}, {"name": "Ramesh", "age": 45}),
+    ("My name is Jonathan Irving, six, twelve, eighty", {"name": "Jonathan Irving", "birth_year": 1980, "birth_month": 12}, {"name": "Jonathan Irving", "age": 46}),
+    ("He is 8 months old", {"age": 8, "age_unit": "months"}, {"age": 0.7}),
+    ("I am fine", {"age": 45, "name": "Suresh"}, {}),
+    ("I am Anil Rao, your doctor", {"name": "Anil Rao"}, {}),
+    ("nine eight four eight zero, one two three four five", {"phone": "9848012345"}, {"phone": "9848012345"}),
+])
+def test_only_spoken_details_are_filled(text, heard, want):
+    assert said(text, **heard) == want
+
+
+def test_typed_details_are_never_changed_but_a_mismatch_is_asked_about():
+    slip = {"name": "Ravi", "age": 45.0, "sex": "", "phone": ""}
+    assert person.fill(slip, {"name": "Suresh", "age": 46.0, "sex": "M"}) == ({"sex": "M"}, "")
+    blank, ask = person.fill(slip, {"age": 8.0})
+    assert not blank and "45 years, but 8" in ask
+    assert person.fill({"name": "Walk-in patient", "age": None, "sex": ""}, {"name": "Suresh"})[0] == {"name": "Suresh"}
+
+
+def test_denials_the_first_reading_skipped_go_in_without_another_model():
+    ln = lines(("A", "Have you had a cough?"), ("B", "No."), ("A", "Any fever?"), ("A", "Any rash?"), ("B", "No"), ("A", "Any allergies?"), ("B", "No"))
+    for x in ln:
+        x.role = "doctor" if x.speaker == "A" else "patient"
+    nodes = [Node(text="No cough", lines=[1, 2]), Node(text="No fever", lines=[3]), Node(text="Denies rash", lines=[4, 5]), Node(text="No allergies", lines=[6, 7])]
+    rx, _, _ = build(cover.denials(nodes, HeardVisit()), ln)
+    new, _ = cover.additions(rx, ln, Rx())
+    assert [c.text for c in new.complaints] == ["No cough, no rash"]  # nobody answered about fever
+
+
+def test_the_answer_after_the_question_counts():
+    ln = lines(("A", "Are your vaccinations up to date?"), ("B", "They are all up to date"))
+    new, doubts = extra({"conditions": [{"text": "Vaccinations up to date", "lines": [1]}]}, *[(x.speaker, x.text) for x in ln])
+    assert not doubts and [h.text for h in new.history] == ["Vaccinations up to date"]
+
+
+def test_no_allergy_question_out_of_a_plain_no():
+    new, doubts = extra({"allergies": [{"to": "medications", "lines": [1, 2]}]}, ("A", "Any allergies to medications?"), ("B", "None"))
+    assert not new.allergies and not doubts
+
+
+def test_a_relatives_illness_never_replaces_or_hides_the_patients_own():
+    mine = Rx(history=[{"id": "h1", "text": "Diabetes", "lines": [1]}])
+    talk = [("B", "I have diabetes"), ("A", "Does your father have it?"), ("B", "Yes, he has had diabetes for ten years")]
+    new, _ = extra({"family_social": [{"text": "Father has diabetes for 10 years", "lines": [2, 3]}]}, *talk, on=mine)
+    assert [h.text for h in cover.put(mine, new).history] == ["Diabetes", "Father has diabetes for 10 years"]
+    father = Rx(history=[{"id": "h1", "text": "Father has diabetes for 10 years", "lines": [2, 3]}])
+    new, _ = extra({"conditions": [{"text": "Diabetes", "lines": [1]}]}, *talk, on=father)
+    assert [h.text for h in new.history] == ["Diabetes"]
+    assert cover.uncovered([Node(text="Has diabetes", lines=[1])], father, lines(*talk))

@@ -1,0 +1,364 @@
+[
+ {
+  "name": "whose-diabetes",
+  "wrong": [],
+  "page": {
+   "history": [
+    {
+     "id": "h1",
+     "text": "Diabetes",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h2",
+     "text": "Father: Diabetes for 10 years",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "mother-speaks",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Loose motions since morning, six times, not drinking well",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No blood in stool",
+     "lines": [
+      2,
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "ORS",
+     "generic": "Oral rehydration salts",
+     "note": "after each motion",
+     "lines": [
+      4
+     ]
+    },
+    {
+     "id": "m4",
+     "name": "Zinc",
+     "generic": "Zinc",
+     "strength": "20 mg",
+     "frequency": "OD",
+     "duration": "fourteen days",
+     "lines": [
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "ORS: how often?",
+   "ORS: for how many days?",
+   "Allergies were not discussed",
+   "Child: weight is not recorded, so doses cannot be checked",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "nurse-current-result",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fatigue × 1 month, very tired",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "r2",
+     "text": "Haemoglobin 8",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d3",
+     "text": "Anaemia",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m4",
+     "name": "Orofer XT",
+     "generic": "Ferrous ascorbate + Folic acid",
+     "frequency": "OD",
+     "duration": "1 month",
+     "heard": "Take Orofer XT once daily for one month.",
+     "lines": [
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "The frequency 'once a day' should be 'OD'."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "he-has-diabetes",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Knee pain × two weeks",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No swelling",
+     "lines": [
+      3,
+      4
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h3",
+     "text": "Diabetes",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Diabetes”: whose is this? It was not clear",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "conflicting-duration",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × two days",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever × five days",
+     "lines": [
+      2
+     ],
+     "held": true
+    }
+   ]
+  },
+  "told": [
+   "“Fever × five days”: whose is this? It was not clear",
+   "Fever: two days or five days? Both were said",
+   "This is a duplicate entry for the same symptom; the duration was corrected to 5 days.",
+   "No diagnosis was said",
+   "The patient's fever duration is disputed; the attendant clarified it is 5 days, not 2 days.",
+   "“Fever × 5 days” may have been said, but it was not clear enough to add"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "doctor-corrects",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Fever × 3 days",
+     "lines": [
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "one-no-many-questions",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since yesterday",
+     "lines": [
+      2
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No fever, no cough, no vomiting",
+     "lines": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "shorthand",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Shortness of breath on exertion × 1 month",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Type 2 Diabetes Mellitus",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h3",
+     "text": "Hypertension",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "findings": [
+    {
+     "id": "f4",
+     "text": "Bilateral pedal edema",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d5",
+     "text": "Congestive cardiac failure (provisional)",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m6",
+     "name": "Lasix",
+     "generic": "Furosemide",
+     "form": "tablet",
+     "strength": "40 mg",
+     "frequency": "OD",
+     "duration": "5 days",
+     "heard": "T. Lasix 40 OD x 5/7",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m7",
+     "name": "Aldactone",
+     "generic": "Spironolactone",
+     "form": "tablet",
+     "strength": "25 mg",
+     "frequency": "OD",
+     "duration": "1 month",
+     "heard": "T. Aldactone 25 OD x 1/12",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t8",
+     "text": "2D echo",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "t9",
+     "text": "RFT",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "follow_up": {
+    "text": "Review in 5 days",
+    "date": "2027-01-01",
+    "lines": [
+     1
+    ]
+   }
+  },
+  "told": [
+   "Allergies were not discussed",
+   "The diagnosis is provisional ('? CCF'), not definite."
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

@@ -6,10 +6,13 @@ import wave
 
 import numpy as np
 import pytest
+from app.audio import journal
+from app.db import core
 from app.db.core import transaction
 from app.db.models import AudioFrame, Event, Patient, Revision, Visit
 from app.jobs import runner
 from app.providers import llm, speech
+from app.providers.llm import LLMError
 from app.providers.speech import SpeechUnavailable
 from app.rx import work
 from conftest import Doctor, Writer, drain, hears
@@ -319,3 +322,111 @@ def test_an_older_database_is_upgraded_and_keeps_its_records(doctor):
     core.init_db()
     assert doctor.see(v["id"])["rx"]["medicines"][0]["name"] == "Dolo"
     assert doctor.ok("POST", f"/v1/visits/{doctor.patient()['id']}/start")["grant"]["epoch"] == 1
+
+
+# ---- coverage check, spoken details, the page written ahead, and "Hey Scribe" ----------------
+
+TALK = "Doctor: Your name and age?\nPatient: My name is Ravi Kumar, 45, male\nDoctor: Do you smoke?\nPatient: Yes, ten a day\nDoctor: Take Dolo 650 twice a day for 3 days"
+DOLO = {"name": "Dolo", "strength": "650", "frequency": "BD", "duration": "3 days", "lines": [5]}
+TALKERS = [{"id": "Doctor", "role": "doctor"}, {"id": "Patient", "role": "patient"}]
+
+
+def heard_talk(**kw):
+    return Writer(extract={"speakers": TALKERS, "medicines": [DOLO], "patient": {"name": "Ravi Kumar", "age": 45, "sex": "M", "lines": [2]}},
+                  nodes=[{"text": "Smokes ten a day", "lines": [3, 4]}], add={"habits": [{"text": "Smokes 10 a day", "lines": [3, 4]}]}, **kw)
+
+
+def test_a_slip_without_a_name_is_filled_from_the_talk_and_missed_facts_are_added(doctor):
+    writer = heard_talk()
+    v = doctor.typed(writer, TALK, name="Walk-in patient", age=None, sex="")
+    assert (v["patient"]["name"], v["patient"]["age"], v["patient"]["sex"]) == ("Ravi Kumar", 45, "M") and v["filled"] == ["age", "name", "sex"]
+    assert [h["text"] for h in v["rx"]["history"]] == ["Smokes 10 a day"] and v["added"] == 1 and v["checks"] and all(c["level"] == "look" for c in v["checks"])
+    assert "Smokes ten a day (lines 3, 4)" in next(u for t, u in writer.calls if t == "audit")
+
+
+def test_typed_details_win_and_a_wrong_slip_is_asked_about(doctor):
+    v = doctor.typed(heard_talk(), TALK, name="Asha", age=8, sex="F")
+    assert v["patient"]["name"] == "Asha" and any(c["id"].startswith("differs:") and c["level"] == "must" for c in v["checks"])
+
+
+def test_an_edit_made_while_the_coverage_check_runs_loses_nothing(doctor):
+    v = doctor.typed(heard_talk(), TALK)
+    mine = v["rx"] | {"history": [], "advice": [{"id": "n1", "text": "Rest", "by": "doctor"}]}  # this window has not seen the addition
+    after = doctor.ok("PUT", f"/v1/visits/{v['id']}/rx", json={"version": v["version"] - 1, "rx": mine, "ok": [], "seen": []})
+    assert [h["text"] for h in after["rx"]["history"]] == ["Smokes 10 a day"] and after["rx"]["advice"][0]["text"] == "Rest"
+    gone = doctor.ok("PUT", f"/v1/visits/{v['id']}/rx", json={"version": after["version"], "rx": after["rx"] | {"history": []}, "ok": [], "seen": after["grew"]})
+    assert gone["rx"]["history"] == []  # removed by the doctor, so it stays removed
+
+
+def test_no_concept_list_still_gives_a_second_look(doctor):
+    v = doctor.typed(heard_talk(down=("nodes",)), TALK)
+    assert v["second_look"] == "done" and v["added"] == 1
+
+
+def voice(seconds, loud=True):
+    x = np.random.default_rng(0).normal(0, 3000 if loud else 5, int(seconds * 16000))
+    return x.astype("<i2").tobytes()
+
+
+def record(doctor, visit, pcm):
+    grant = doctor.ok("POST", f"/v1/visits/{visit}/start")["grant"]
+    with core.transaction() as db:
+        journal.store_pcm(db, visit, grant["epoch"], pcm)
+    return grant
+
+
+def test_the_page_written_ahead_is_used_only_if_nothing_was_said_since(doctor):
+    llm.set_llm(heard_talk())
+    calls = hears(("Doctor", "Your name and age?"), ("Patient", "My name is Ravi Kumar, 45, male"), ("Doctor", "Do you smoke?"), ("Patient", "Yes, ten a day"), ("Doctor", "Take Dolo 650 twice a day for 3 days"))
+    for tail, times in ((voice(3, loud=False), 1), (voice(3), 2)):
+        calls.clear()
+        v = doctor.patient()["id"]
+        grant = record(doctor, v, voice(24))
+        ahead = doctor.ok("POST", f"/v1/visits/{v}/ahead")["ahead"]
+        assert ahead["rx"]["medicines"][0]["name"] == "Dolo" and doctor.see(v)["state"] == "recording"
+        with core.transaction() as db:
+            db.add(AudioFrame(visit_id=v, epoch_no=grant["epoch"], seq=900, start_sample=24 * 16000, sample_count=len(tail) // 2, checksum="x", data=core.seal(tail)))
+        doctor.ok("POST", f"/v1/visits/{v}/finish", json={"final_sample": 27 * 16000})
+        drain()
+        assert doctor.see(v)["state"] == "ready" and len(calls) == times
+
+
+def test_going_private_throws_the_page_written_ahead_away(doctor):
+    llm.set_llm(heard_talk())
+    hears(("Doctor", "Take Dolo 650 twice a day for 3 days"))
+    v = doctor.patient()["id"]
+    grant = record(doctor, v, voice(24))
+    assert doctor.ok("POST", f"/v1/visits/{v}/ahead")["ahead"]
+    doctor.ok("POST", f"/v1/visits/{v}/pause", json={"epoch": grant["epoch"], "cutoff_sample": 10 * 16000})
+    with core.transaction() as db:
+        assert core.latest(db, v, "ahead") is None
+    assert doctor.ok("POST", f"/v1/visits/{v}/ahead")["ahead"] is None
+
+
+def test_what_is_found_after_signing_is_offered_and_added_on_reopening(doctor):
+    llm.set_llm(heard_talk())
+    v = doctor.patient(name="Ravi Kumar", age=45, sex="M")
+    doctor.ok("POST", f"/v1/visits/{v['id']}/text", json={"text": TALK})
+
+    class SignsAtOnce(Writer):
+        def run(self, task, system, user, schema):
+            if task == "audit":  # the doctor signs while the second reading is still at work
+                doctor.sign(doctor.see(v["id"]))
+            return super().run(task, system, user, schema)
+    llm.set_llm(SignsAtOnce(extract=heard_talk().answers["extract"], add={"habits": [{"text": "Smokes 10 a day", "lines": [3, 4]}]}))
+    drain()
+    signed = doctor.see(v["id"])
+    assert signed["state"] == "signed" and signed["late"] == 1 and signed["rx"]["history"] == []
+    again = doctor.ok("POST", f"/v1/visits/{v['id']}/reopen")
+    assert [h["text"] for h in again["rx"]["history"]] == ["Smokes 10 a day"] and again["late"] == 0
+
+
+def test_the_second_reading_tries_again_when_the_service_was_busy(doctor):
+    class BusyOnce(Writer):
+        def run(self, task, system, user, schema):
+            if task == "audit" and not any(t == "audit" for t, _ in self.calls):
+                self.calls.append((task, user))
+                raise LLMError("QUOTA", task)
+            return super().run(task, system, user, schema)
+    v = doctor.typed(BusyOnce(extract=heard_talk().answers["extract"], add={"habits": [{"text": "Smokes 10 a day", "lines": [3, 4]}]}), TALK)
+    assert v["second_look"] == "done" and v["added"] == 1 and {x["role"] for x in v["lines"]} == {"doctor", "patient"}

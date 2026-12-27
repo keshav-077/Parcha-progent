@@ -17,6 +17,11 @@ function tone(notes: number[]) {
   } catch { /* no sound: the dark screen still shows it */ }
 }
 export const chime = () => tone([660, 440]);
+/** "Hey Scribe" was heard: go on. */
+export const yes = () => tone([520, 780]);
+
+/** Listening to the visit now. */
+export const ready = () => tone([780]);
 
 /** One reminder that listening is still off, in case the doctor went back to the visit. */
 export function remind(seconds: number): () => void {

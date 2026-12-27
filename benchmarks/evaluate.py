@@ -20,9 +20,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.stdout.reconfigure(encoding="utf-8")
 
 from app.providers import speech
-from app.providers.llm import get_llm
-from app.rx import checks, extract
-from app.rx.work import for_audit, write
+from app.rx.work import whole
 
 EXPECT = json.loads((ROOT / "benchmarks" / "expected.json").read_text(encoding="utf-8"))
 
@@ -64,11 +62,10 @@ def one(name: str, noise_db: float | None):
     t0 = time.monotonic()
     lines, model = speech.transcribe(pcm, [])
     t1 = time.monotonic()
-    rx, lines, worries, unresolved = write(lines, {"name": "Test", "age": EXPECT[name].get("age"), "sex": EXPECT[name].get("about", "  ")[-1]}, None)
+    done = whole(lines, {"name": "Test", "age": EXPECT[name].get("age"), "sex": EXPECT[name].get("about", "  ")[-1]})
+    rx, lines, found = done["rx"], done["lines"], done["found"]
     t2 = time.monotonic()
-    findings = extract.audit(get_llm("audit"), lines, for_audit(rx, worries))
-    found = checks.run(rx, lines, findings, EXPECT[name].get("age"), **unresolved)
-    return name, judge(name, rx, found), rx, found, lines, (round(t1 - t0, 1), round(t2 - t1, 1), round(time.monotonic() - t2, 1)), model
+    return name, judge(name, rx, found), rx, found, lines, (round(t1 - t0, 1), round(t2 - t1, 1)), model
 
 
 if __name__ == "__main__":
@@ -80,7 +77,7 @@ if __name__ == "__main__":
         for name, wrong, rx, found, lines, took, model in pool.map(lambda n: one(n, noise), names):
             passed += not wrong
             must = [c.message for c in found if c.level == "must"]
-            print(f"{'PASS' if not wrong else 'FAIL'} {name}  listen {took[0]}s, write {took[1]}s, check {took[2]}s  [{model}]")
+            print(f"{'PASS' if not wrong else 'FAIL'} {name}  listen {took[0]}s, write and check {took[1]}s  [{model}]")
             for w in wrong:
                 print("     ✗", w)
             for m in must:

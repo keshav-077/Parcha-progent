@@ -71,15 +71,16 @@ def tidy_strength(text: str, match: formulary.Match | None) -> str:
     return text
 
 
-def since(text: str, when: str) -> str:
+def since(text: str, said: str) -> str:
     """"Fever × 3 days", "Loose motions since morning", "Fever, at night"."""
-    when = plain(re.sub(r"(?i)^(since|for|from|past|last)\s+", "", when.strip()))
+    when = plain(re.sub(r"(?i)^(since|for|from|((the )?(past|last)(?!\s+(night|evening|week|month|year|time|visit)\b)))\s+", "", said.strip()))
+    told = re.match(r"(?i)\s*since\s", said) is not None
     if not when:
         return text
     if period_days(when) or when[:1].isdigit():
         return f"{text} × {when}"
     start = re.match(r"(?i)(this |yesterday|morning|night$|evening|last|birth|childhood|mon|tue|wed|thu|fri|sat|sun)", when)
-    return f"{text} since {when}" if start else f"{text}, {when}"
+    return f"{text} since {when}" if start or told else f"{text}, {when}"
 
 
 def ordered(text: str, condition: str) -> str:
@@ -96,6 +97,9 @@ def unanswered(used: list[int], lines: list[Line]) -> bool:
     return after is None or after.role == "doctor"
 
 
+NO_ALLERGY = re.compile(r"(?i)^\W*(nk[dfa]*a|nil|none|no|nothing)\b|no known")
+# The paper is shown to pharmacists and relatives. These, and habits, stay in the record; the doctor can still choose to print them.
+DELICATE = re.compile(r"alcohol|cannabis|marijuana|ganja|cocaine|heroin|addict|sexual|\bHIV\b|syphilis|gonorrh|abortion|abuse|violence|suicid|self.?harm|schizo|bipolar|depress", re.IGNORECASE)
 FOR_SYMPTOM = re.compile(
     r"\b(if|when|only)\b.*\b(fever|pain|vomit|headache|needed|required|itch|loose|cough)"
     r"|\b(ulti|ultai|bukhar|dard|khujli|khansi|jwaram|noppi|vanti|vanthi|fever|pain|vomiting)\b.{0,20}\b(to|toh|par|hone|aaye|unte|vaste|aite|ayite)\b", re.IGNORECASE)
@@ -241,6 +245,7 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
         out = []
         for x in source:
             text, used = make(x).strip(), src(x)
+            text = text[:1].upper() + text[1:] if text[:2].islower() else text
             if text and used is not None:
                 out.append(Item(id=nid(prefix), text=text[:600], lines=used[:40], held=held(x) or (prefix in "ch" and not solo and unanswered(used, list(by_n.values())))))
         return out
@@ -262,21 +267,23 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
     if denied:
         rx.complaints.append(Item(
             id=nid("c"), text="No " + ", no ".join(t[:1].lower() + t[1:] if not t.isupper() else t for t, _ in denied)[:590],
-            lines=sorted({n for _, used in denied for n in used})[:40]))
+            lines=sorted({n for _, used in denied for n in used})[:40], quiet=len(denied) > 6))
     rx.history = items(heard.conditions, "h", lambda x: f"{x.text} ({x.since})" if x.since else x.text)
     for m in heard.taking:
-        if (used := src(m)) is not None and (m.name.strip() or m.note.strip() or m.heard.strip()):
+        if (used := src(m)) is not None and not re.match(r"(?i)\W*(no|none|nil)\b", m.name) and (m.name.strip() or m.note.strip() or m.heard.strip()):
             med = medicine(m, "x", used, " ".join(by_n[n].text for n in used))
             word = "Stopped" if med.action == "stop" else "Taking"
             detail = " ".join(x for x in (med.name, med.strength) if x)
             rx.history.append(Item(id=nid("h"), text=f"{word} {detail or 'a medicine (name not known)'}" + (f", {note}" if (note := re.sub(r"(?i)^(stopped|taking|currently taking)\s*", "", m.note.strip())) else ""), lines=used[:40], held=held(m)))
-    rx.history += items(heard.family_social, "h", relative)
+    habits = [x.model_copy(update={"quiet": True}) for x in items(heard.habits, "h")]
+    rx.history = [x.model_copy(update={"quiet": bool(DELICATE.search(x.text))}) for x in rx.history + items(heard.family_social, "h", relative)] + habits
+    nothing = [a for a in heard.allergies if NO_ALLERGY.search(a.to)]  # "I have NKDA allergy": no known drug allergies
     for a in heard.allergies:
-        if (used := src(a)) is not None and a.to.strip():
+        if (used := src(a)) is not None and a.to.strip() and a not in nothing:
             rx.allergies.append(Allergy(id=nid("a"), text=a.to[:600], reaction=a.reaction[:200], lines=used[:40]))
     if rx.allergies:
         rx.allergy_status = "known"
-    elif heard.no_allergies and src(heard.no_allergies):
+    elif nothing or (heard.no_allergies and src(heard.no_allergies)):
         rx.allergy_status = "none"
     for v in heard.vitals:
         if (used := src(v)) is not None and (made := vital(v.name, v.value, v.unit, used[:40])):

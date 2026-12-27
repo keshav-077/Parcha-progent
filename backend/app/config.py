@@ -24,7 +24,7 @@ class Settings(BaseSettings):
         "groq:openai/gpt-oss-120b,gemini:gemini-3-flash-preview,gemini:gemini-3.6-flash"
     )
     audit_route: str = (
-        "groq:qwen/qwen3.8-27b,gemini:gemini-3.1-flash-lite,gemini:gemini-3-flash-preview,gemini:gemini-3.5-flash-lite"
+        "groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b,gemini:gemini-3.1-flash-lite,gemini:gemini-3-flash-preview,gemini:gemini-3.5-flash-lite"
     )
     # Is somebody asking for privacy? Not the model that writes first, so the two do not use up one allowance.
     guard_route: str = "gemini:gemini-3.1-flash-lite,gemini:gemma-4-26b-a4b-it,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite"
@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 30.0
 
     live_model: str = "gemini-transcribe-live-1"
+    assistant_models: str = "gemini-3.8-live,gemini-4-live,gemini-2.5-flash-native-audio-latest"  # speaks and acts: "Hey Scribe"
     listen_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash-lite"  # hear a few unclear seconds; the first hears Telugu better
     transcribe_models: str = "gemini-transcribe-1,gemini-3.5-transcribe"
     whisper_model: str = "whisper-large-v3"  # Groq, last resort: no speaker separation

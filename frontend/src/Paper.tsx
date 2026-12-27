@@ -1,4 +1,4 @@
-import { CornerDownLeft, Plus, X } from "lucide-react";
+import { CornerDownLeft, Plus, Printer, PrinterX, X } from "lucide-react";
 import { useState } from "react";
 import { about, niceDate, type Check, type Item, type Known, type ListName, type Me, type Medicine, type Rx, type Visit } from "./api";
 import Letterhead from "./Letterhead";
@@ -46,9 +46,10 @@ export default function Paper({ rx, visit, me, known, open, onChange, onPick, on
         <h3>{title}</h3>
         <ul>
           {items.map((i) => (
-            <li key={i.id} className={`${mark(i.id)} ${i.held ? "held" : ""}`}>
+            <li key={i.id} className={`${mark(i.id)} ${i.held ? "held" : ""} ${i.quiet ? "quieted" : ""}`} title={i.added ? "Found on the second reading" : undefined}>
               <Grow value={i.text} aria-label={title} autoFocus={i.by === "doctor" && !i.text} onFocus={() => onPick(i.lines)}
                 onChange={(text) => set(items.map((x) => (x.id === i.id ? { ...x, text, by: "doctor" } : x)))} onBlur={() => { if (!i.text.trim()) set(items.filter((x) => x.id !== i.id)); }} />
+              {(name === "history" || name === "complaints") && <button className={i.quiet ? "x off" : "x"} aria-label={i.quiet ? `Print ${i.text}` : `Do not print ${i.text}`} title={i.quiet ? "In the record only, not on the printed paper. Tap to print it" : "Printed. Tap to keep it in the record only"} onClick={() => set(items.map((x) => (x.id === i.id ? { ...x, quiet: !i.quiet } : x)))}>{i.quiet ? <PrinterX size={14} /> : <Printer size={14} />}</button>}
               <button className="x" aria-label={`Remove ${i.text}`} onClick={() => set(items.filter((x) => x.id !== i.id))}><X size={14} /></button>
             </li>
           ))}

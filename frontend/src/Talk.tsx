@@ -7,7 +7,7 @@ interface Props {
   visit: Visit; micOn: boolean; turns: Turn[]; liveOff: boolean; deaf: boolean; online: boolean; seconds: number; level: number; silent: boolean; busy: boolean;
   onStart: () => void; onPause: () => void; onFinish: (next: boolean) => void; onUpload: (f: File) => void; onText: (t: string) => void;
   unsure: boolean; byVoice: boolean; onAnswer: (yes: boolean) => void; onForget: (seconds: number) => Promise<number>; onAgreed: () => void;
-  onHand: () => void; onSample: (name: string) => void;
+  guarded: boolean; onMicOff: () => void; onHand: () => void; onSample: (name: string) => void; ahead: React.ReactNode;
 }
 const SAMPLES = [["te-fever", "Telugu"], ["hi-allergy-trap", "Hindi"], ["ta-gastric", "Tamil"], ["en-knee", "English"]];
 
@@ -25,8 +25,8 @@ export default function Talk(p: Props) {
   if (visit.state === "waiting" && visit.patient.no_recording) {
     return (
       <section className="ready-room">
-        <span className="mic never"><MicOff size={44} /><b>Not listening</b></span>
-        <p>{visit.patient.name} does not want to be recorded, so the microphone stays off for this visit.</p>
+        <span className="mic never"><MicOff size={44} /><b>Not recorded</b></span>
+        <p>{visit.patient.name} does not want to be recorded, so this visit is not recorded.</p>
         <button className="ink big" onClick={p.onHand} disabled={p.busy}><PenLine size={18} /> Write it myself</button>
         <button className="plain" onClick={p.onAgreed} disabled={p.busy}>They have agreed now</button>
       </section>
@@ -70,11 +70,12 @@ export default function Talk(p: Props) {
       <section className="private">
         <div role="status">
           <MicOff size={54} aria-hidden="true" />
-          <h2>Not listening</h2>
-          <p>The microphone is off. Nothing said now is heard, saved or sent.</p>
+          <h2>{p.guarded ? "Private" : "Not listening"}</h2>
+          <p>{p.guarded ? "Nothing said now is saved or sent. Only this computer is listening, and only for “Hey Scribe, continue”." : "The microphone is off. Nothing said now is heard, saved or sent."}</p>
           {p.byVoice && <p className="why">Turned off because someone asked for privacy. Not what you wanted? Press “Listen again”.</p>}
         </div>
         <button className="again" onClick={p.onStart} disabled={p.busy} autoFocus><Play size={20} /> Listen again</button>
+        {p.guarded && <button onClick={p.onMicOff}><MicOff size={18} /> Turn the microphone fully off</button>}
         {(p.seconds > 0 || forgot > 0) && <div className="forget">
           <button onClick={() => void p.onForget(60).then((gone) => setForgot((n) => n + gone))} disabled={p.busy || p.seconds <= 0}><Eraser size={18} /> {forgot ? "Forget one more minute" : "Also forget the last minute"}</button>
           <p role="status">{forgot ? `The last ${clock(forgot)} of the recording is deleted.` : "For when the private part was said before you turned it off."}</p>
@@ -87,6 +88,7 @@ export default function Talk(p: Props) {
   }
 
   return (
+    <div className="with-ahead">
     <section className="listening on">
       <div className="feed" ref={feed} role="log" aria-live="off" aria-label="What is being said" tabIndex={0}
         onScroll={(e) => { const el = e.currentTarget; setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 40); }}>
@@ -110,5 +112,7 @@ export default function Talk(p: Props) {
       </div>
       <p className={p.deaf ? "tip warn" : "tip"} role={p.deaf ? "alert" : undefined}>{p.deaf ? "The voice service is busy, so a spoken request for privacy may be missed. Use the Private button." : p.liveOff ? "Voice commands may be slow right now. For private talk, use the Private button." : "For private talk, press Private or say “Hey Scribe, go private”. Patients can just say they do not want this recorded."}</p>
     </section>
+    {p.ahead}
+    </div>
   );
 }

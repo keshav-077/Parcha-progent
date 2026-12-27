@@ -1,0 +1,30 @@
+[
+ {
+  "name": "whose-diabetes",
+  "wrong": [],
+  "page": {
+   "history": [
+    {
+     "id": "h1",
+     "text": "Diabetes",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "h2",
+     "text": "Father: Diabetes for 10 years",
+     "lines": [
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

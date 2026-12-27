@@ -14,10 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.stdout.reconfigure(encoding="utf-8")
 
-from app.providers.llm import LLMError, get_llm
-from app.rx import checks, extract
+from app.providers.llm import LLMError
 from app.rx.schema import Line
-from app.rx.work import for_audit, write
+from app.rx.work import whole
 
 LAKSHMI = {"name": "Lakshmi Devi", "age": 45, "sex": "F"}
 # name: (what it tests, transcript, must be on page, must not be on page, must be shown to the doctor)
@@ -83,8 +82,8 @@ def go(name):
     what, text, must, never, tell, *rest = (CASES | HELD_OUT)[name]
     who = rest[1] if len(rest) > 1 else LAKSHMI
     lines = [Line(n=i + 1, speaker=r.split(":")[0], text=r.split(":", 1)[1].strip()) for i, r in enumerate(text.splitlines())]
-    rx, lines, worries, unresolved = write(lines, who, None)
-    found = checks.run(rx, lines, extract.audit(get_llm("audit"), lines, for_audit(rx, worries)), who["age"], sex=who["sex"], **unresolved)
+    done = whole(lines, who)
+    rx, lines, worries, found = done["rx"], done["lines"], done["worries"], done["found"]
     shown = rx.model_copy(deep=True)  # held items are on the sheet, greyed, but never printed
     for part in ("complaints", "history", "findings", "diagnosis", "tests", "advice", "allergies", "vitals"):
         setattr(shown, part, [x for x in getattr(shown, part) if not x.held])

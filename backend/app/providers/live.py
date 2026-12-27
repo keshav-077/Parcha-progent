@@ -21,8 +21,8 @@ Emit = Callable[[int, str, bool], Awaitable[None]]  # turn number, text so far, 
 class LiveText:
     """One upstream session at a time; a fresh one per recorded stretch and before the time limit."""
 
-    def __init__(self, emit: Emit, failed: Callable[[], Awaitable[None]]):
-        self.emit, self.failed = emit, failed
+    def __init__(self, emit: Emit, failed: Callable[[], Awaitable[None]], hints: list[str] | None = None):
+        self.emit, self.failed, self.hints = emit, failed, hints
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=600)
         self.turn = 0
         self.task: asyncio.Task | None = None
@@ -38,6 +38,11 @@ class LiveText:
         if self.task is not None and not self.queue.full():
             self.late = True  # an old "go private" must not stop the new stretch
             self.queue.put_nowait(None)
+
+    def settle(self) -> None:
+        """The speaker has finished: ask for the final words now instead of after a pause."""
+        if self.task is not None and not self.queue.full():
+            self.queue.put_nowait(b"")
 
     def close(self) -> None:
         if self.task is not None:
@@ -68,7 +73,7 @@ class LiveText:
         async with websockets.connect(URL, additional_headers={"x-goog-api-key": s.gemini_api_key}, max_size=None, open_timeout=10) as ws:
             await ws.send(json.dumps({"setup": {
                 "model": f"models/{s.live_model}", "generationConfig": {"responseModalities": ["TEXT"]},
-                "inputAudioTranscription": {"languageCodes": [], "customVocabulary": vocabulary()}}}))
+                "inputAudioTranscription": {"languageCodes": [], "customVocabulary": self.hints or vocabulary()}}}))
             if "setupComplete" not in json.loads(await asyncio.wait_for(ws.recv(), 10)):
                 raise RuntimeError("setup refused")
             self.turn += 1
@@ -95,6 +100,10 @@ class LiveText:
                 continue
             if pcm is None:
                 break
+            if not pcm:
+                await ws.send(json.dumps({"realtimeInput": {"audioStreamEnd": True}}))
+                quiet = True
+                continue
             quiet = False
             await ws.send(json.dumps({"realtimeInput": {"audio": {
                 "data": base64.b64encode(pcm).decode(), "mimeType": "audio/pcm;rate=16000"}}}))

@@ -1,13 +1,15 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
-import { about, put, type Patient } from "./api";
+import { about, put, walkIn, type Patient, type Spoken } from "./api";
 
-export default function WhoIsIt({ patient, token, onSaved }: { patient: Patient; token: number; onSaved: () => void }) {
+export default function WhoIsIt({ patient, token, filled, spoken, onSaved }: { patient: Patient; token: number; filled: string[]; spoken: Spoken; onSaved: () => void }) {
   const [edit, setEdit] = useState(false);
   const [p, setP] = useState(patient);
   if (!edit) {
+    const now = { ...patient, name: walkIn(patient) ? spoken.name ?? patient.name : patient.name, age: patient.age ?? spoken.age ?? null, sex: patient.sex || spoken.sex || "" };
+    const fresh = now.name !== patient.name || now.age !== patient.age || now.sex !== patient.sex;
     return (
-      <div className="name"><i>{token}</i><div><h1>{patient.name}</h1><p>{[about(patient), patient.phone].filter(Boolean).join(" · ") || "Age and sex not filled"}</p></div>
+      <div className="name"><i>{token}</i><div><h1>{now.name}</h1><p>{[about(now), patient.phone].filter(Boolean).join(" · ") || "Age and sex not filled"}{fresh && <small className="from-talk">heard just now; saved when you finish</small>}{filled.length > 0 && <small className="from-talk">{filled.join(", ")} filled from the conversation</small>}</p></div>
         <button className="plain" onClick={() => { setP(patient); setEdit(true); }} aria-label="Edit patient details"><Pencil size={15} /></button></div>
     );
   }

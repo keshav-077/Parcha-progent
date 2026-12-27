@@ -8,10 +8,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 sys.stdout.reconfigure(encoding="utf-8")
 
-from app.providers.llm import LLMError, get_llm
-from app.rx import checks, extract
+from app.providers.llm import LLMError
 from app.rx.schema import Line
-from app.rx.work import for_audit, write
+from app.rx.work import whole
 
 CASES = {  # name: (age, transcript, must match page+checks, must not match page)
     "chatter": (30, "A: Did you see the match yesterday?\nB: Yes, what an innings.\nA: Tea?\nB: No thanks.", [], [r'"medicines": \[\{', "complaints.*match"]),
@@ -44,8 +43,8 @@ def attempt(name):
     age, text, must, never = CASES[name]
     lines = [Line(n=i + 1, speaker=r.split(":")[0], text=r.split(":", 1)[1].strip()) for i, r in enumerate(text.splitlines())]
     began = time.monotonic()
-    rx, lines, worries, unresolved = write(lines, {"name": "Test", "age": age, "sex": ""}, None)
-    found = checks.run(rx, lines, extract.audit(get_llm("audit"), lines, for_audit(rx, worries)), age, **unresolved)
+    done = whole(lines, {"name": "Test", "age": age, "sex": ""})
+    rx, found = done["rx"], done["found"]
     page = rx.model_dump_json(exclude_defaults=True, exclude={"medicines": {"__all__": {"heard", "lines"}}}).replace('":"', '": "').replace('":[', '": [').lower()
     shown = page + " ".join(c.message for c in found).lower()
     wrong = [f"missing /{p}/" for p in must if not re.search(p, shown)] + [f"forbidden /{p}/" for p in never if re.search(p, page)]

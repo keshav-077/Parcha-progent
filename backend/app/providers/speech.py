@@ -3,7 +3,7 @@ import base64
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import httpx
 
@@ -95,7 +95,15 @@ def _cut_commands(words: list[Word], parts: list[tuple[float, float]]) -> list[W
     for start, end in parts:
         part = [w for w in words if w[1] is None or start - 0.05 <= w[1] < end]
         out += part[: voice_pause.spot([w[0] for w in part])]
-    return out
+    return [w for i, w in enumerate(out) if not _calls(out, i)]
+
+
+def _calls(words: list[Word], i: int) -> bool:
+    """A left-over "Hey Scribe" is addressed to the app, not to the patient."""
+    def name(k: int) -> bool:
+        return 0 <= k < len(words) and voice_pause.is_name(re.sub(r"\W+$", "", words[k][0].strip()).lower())
+    greets = re.fullmatch(r"(?i)\W*(hey|hi|ok|okay|hello)\W*", words[i][0].strip()) is not None
+    return name(i) or (greets and name(i + 1))
 
 
 def to_lines(words: list[Word]) -> list[Line]:
@@ -152,24 +160,32 @@ def second_ear(pcm: bytes) -> list[tuple[str, float]] | None:
         return None
 
 
-def wants_private(pcm: bytes) -> bool | None:
-    """A model listens to the voice itself. None: it could not tell, or could not be reached."""
+def listen(pcm: bytes, question: str, timeout: float = 5) -> Iterator[str]:
+    """Multimodal models hear the clip itself and answer in JSON. Yields each model's raw answer, first model first."""
     s = get_settings()
     if not s.gemini_api_key or len(pcm) < SAMPLE_RATE:
-        return None
-    body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/ogg", "data": base64.b64encode(to_ogg(pcm)).decode()}}, {"text": PRIVATE}]}],
+        return
+    body = {"contents": [{"parts": [{"inlineData": {"mimeType": "audio/ogg", "data": base64.b64encode(to_ogg(pcm)).decode()}}, {"text": question}]}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
-    for n, model in enumerate(s.listen_models.split(",")):
+    for model in s.listen_models.split(","):
         try:
-            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model.strip()}:generateContent", headers={"x-goog-api-key": s.gemini_api_key}, json=body, timeout=5)
+            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model.strip()}:generateContent", headers={"x-goog-api-key": s.gemini_api_key}, json=body, timeout=timeout)
             if r.status_code == 200:
-                text = "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"] if not p.get("thought"))
-                found = re.search(r'"answer"\s*:\s*"(yes|no|unsure)', text.lower())
-                answer = {"yes": True, "no": False}.get(found[1]) if found else None
-                return None if n and answer is False else answer  # the backup mishears more, so its "no" is not enough to go on
+                yield "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"] if not p.get("thought"))
+                continue
             log.warning("voice opinion failed model=%s HTTP %s", model, r.status_code)
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
             log.warning("voice opinion failed model=%s %s", model, type(exc).__name__)
+        yield ""
+
+
+def wants_private(pcm: bytes) -> bool | None:
+    """A model listens to the voice itself. None: it could not tell, or could not be reached."""
+    for n, text in enumerate(listen(pcm, PRIVATE)):
+        if text:
+            found = re.search(r'"answer"\s*:\s*"(yes|no|unsure)', text.lower())
+            answer = {"yes": True, "no": False}.get(found[1]) if found else None
+            return None if n and answer is False else answer  # the backup mishears more, so its "no" is not enough to go on
     return None
 
 

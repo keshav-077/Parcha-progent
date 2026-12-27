@@ -126,6 +126,16 @@ def seal_epoch(db: Session, epoch: Epoch, cutoff: int | None) -> int:
     return cutoff
 
 
+def silence(db: Session, visit_id: str, epoch_no: int, start: int, end: int) -> None:
+    """Overwrite a stretch with silence, so times stay right and nothing counts as lost."""
+    for frame in db.scalars(select(AudioFrame).where(AudioFrame.visit_id == visit_id, AudioFrame.epoch_no == epoch_no, AudioFrame.start_sample < end, AudioFrame.start_sample + AudioFrame.sample_count > start)):
+        pcm = bytearray(unseal(frame.data))
+        a, b = max(0, start - frame.start_sample) * 2, min(frame.sample_count, end - frame.start_sample) * 2
+        pcm[a:b] = bytes(b - a)
+        frame.checksum, frame.data = hashlib.sha256(bytes(pcm)).hexdigest(), seal(bytes(pcm))
+    db.flush()
+
+
 @dataclass
 class Assembled:
     pcm: bytes = b""

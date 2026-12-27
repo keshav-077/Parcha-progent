@@ -1,0 +1,614 @@
+[
+ {
+  "name": "result-of-other-name",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Tiredness × 1 month",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "No bleeding",
+     "lines": [
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Doctor, Ramesh Kumar's blood report has come, haemoglobin is 8.",
+   "Ok, keep it on the table. So, any bleeding?"
+  ],
+  "worries": []
+ },
+ {
+  "name": "phone-call",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach pain since morning",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Vomiting, two episodes",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Omez",
+     "generic": "Omeprazole",
+     "strength": "20 mg",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "before",
+     "duration": "5 days",
+     "lines": [
+      4
+     ]
+    }
+   ]
+  },
+  "told": [
+   "The frequency 'once a day, in the morning' was not specified; the doctor only said 'before breakfast'.",
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [
+   "Hello? Yes, tell her to stop Ecosprin before the surgery and keep her fasting. Okay, bye. Sorry, go on."
+  ],
+  "worries": []
+ },
+ {
+  "name": "past-not-current",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Throat pain, Today",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Headache since last week",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "sh1",
+     "text": "Headache last week, resolved",
+     "lines": [
+      1
+     ],
+     "added": true
+    }
+   ],
+   "findings": [
+    {
+     "id": "f3",
+     "text": "Throat is red",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "maybe-fever",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Possible fever",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Cough × 2 days",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "bp-no-number",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Back pain × 1 week",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "normal",
+     "unit": "mmHg",
+     "lines": [
+      1
+     ],
+     "added": true
+    },
+    {
+     "name": "Pulse",
+     "value": "normal",
+     "unit": "/min",
+     "lines": [
+      1
+     ],
+     "added": true
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tentative-test",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Back pain × 1 month",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m2",
+     "name": "Voveran",
+     "generic": "Diclofenac",
+     "strength": "50 mg",
+     "frequency": "BD",
+     "pattern": "1-0-1",
+     "food": "after",
+     "duration": "5 days",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "tests": [
+    {
+     "id": "t3",
+     "text": "MRI (If it is not better)",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said",
+   "The frequency 'twice a day' should be coded as 'BD'."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "after-private-talk",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "10 days",
+     "note": "tablet",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Which medicine? Its name was not said (tablet)",
+   "The frequency 'at night' should be coded as 'HS' or 'night 1'.",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "tenglish",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since morning",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Fever since yesterday night",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Dolo",
+     "generic": "Paracetamol",
+     "strength": "650 mg",
+     "dose": "1 tablet",
+     "frequency": "TDS",
+     "pattern": "1-1-1",
+     "food": "after",
+     "duration": "3 days",
+     "heard": "Dolo 650 pootaki okati, moodu rojulu, thinna tarvata",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "language": "te"
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said",
+   "The frequency 'three times a day' is wrong; the doctor said 'pootaki okati' which implies a frequency, but not necessarily three times a day."
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "detail-kept",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Stomach pain × 2 days, worse after eating",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c2",
+     "text": "Possible nausea",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "c3",
+     "text": "No vomiting",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "half-tablet",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Amlodipine",
+     "generic": "Amlodipine",
+     "form": "tablet",
+     "strength": "5 mg",
+     "dose": "0.5 tablet",
+     "frequency": "OD",
+     "pattern": "0.5-0-0",
+     "duration": "1 month",
+     "heard": "Amlodipine 5 की आधी गोली सुबह, एक महीने.",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Metformin",
+     "generic": "Metformin",
+     "form": "tablet",
+     "strength": "500 mg",
+     "dose": "1.5 tablets",
+     "frequency": "HS",
+     "pattern": "0-0-1.5",
+     "food": "after",
+     "duration": "1 month",
+     "heard": "Metformin 500 की डेढ़ गोली रात को खाने के बाद, एक महीने",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "language": "hi"
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "weekly-and-alternate",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Vitamin D",
+     "generic": "Cholecalciferol",
+     "strength": "60000 IU",
+     "frequency": "WEEKLY",
+     "duration": "8 weeks",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "id": "m2",
+     "name": "Wysolone",
+     "generic": "Prednisolone",
+     "strength": "10 mg",
+     "frequency": "ALTERNATE_DAYS",
+     "duration": "2 weeks",
+     "heard": "Wysolone 10 mg एक दिन छोड़कर, दो हफ्ते।",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "stop-medicine",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Giddiness, before lunch",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "history": [
+    {
+     "id": "h2",
+     "text": "Stopped Glimepiride 2 mg",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "Sugar",
+     "value": "58",
+     "unit": "mg/dL",
+     "lines": [
+      2
+     ],
+     "added": true
+    }
+   ],
+   "findings": [
+    {
+     "id": "r3",
+     "text": "Sugar 58",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "sd2",
+     "text": "Low sugar",
+     "lines": [
+      2
+     ],
+     "added": true
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m4",
+     "name": "Glimepiride",
+     "generic": "Glimepiride",
+     "action": "stop",
+     "heard": "Glimepiride",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "look-alike-names",
+  "wrong": [],
+  "page": {
+   "medicines": [
+    {
+     "id": "m1",
+     "name": "Clobazam",
+     "form": "tablet",
+     "strength": "5 mg",
+     "frequency": "HS",
+     "pattern": "0-0-1",
+     "duration": "one month",
+     "heard": "Take Clobazam 5 mg at night for one month.",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed",
+   "Clobazam is not in the reference list. Check the spelling",
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "nurse-reads-vitals",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Headache since morning",
+     "lines": [
+      3
+     ]
+    }
+   ],
+   "vitals": [
+    {
+     "name": "BP",
+     "value": "150/90",
+     "unit": "mmHg",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "name": "Weight",
+     "value": "72",
+     "unit": "kg",
+     "lines": [
+      1
+     ]
+    },
+    {
+     "name": "SpO2",
+     "value": "97",
+     "unit": "%",
+     "lines": [
+      1
+     ]
+    }
+   ]
+  },
+  "told": [
+   "No diagnosis was said"
+  ],
+  "left_out": [],
+  "worries": []
+ },
+ {
+  "name": "red-flag",
+  "wrong": [],
+  "page": {
+   "complaints": [
+    {
+     "id": "c1",
+     "text": "Chest pain, one hour, going to left arm, sweating a lot",
+     "lines": [
+      1
+     ]
+    }
+   ],
+   "diagnosis": [
+    {
+     "id": "d2",
+     "text": "Gas (provisional)",
+     "lines": [
+      2
+     ]
+    }
+   ],
+   "medicines": [
+    {
+     "id": "m3",
+     "name": "Pan",
+     "generic": "Pantoprazole",
+     "strength": "40 mg",
+     "dose": "1 tablet",
+     "frequency": "OD",
+     "pattern": "1-0-0",
+     "food": "before",
+     "duration": "5 days",
+     "lines": [
+      2
+     ]
+    }
+   ]
+  },
+  "told": [
+   "Allergies were not discussed"
+  ],
+  "left_out": [],
+  "worries": []
+ }
+]

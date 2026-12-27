@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { about, ApiError, del, get, post, put, type Known, type Me, type Rx, type Visit } from "./api";
+import Ahead, { type Early } from "./Ahead";
+import { about, ApiError, del, get, post, put, type Known, type Me, type Rx, type Spoken, type Visit } from "./api";
+import { Loudness } from "./ears";
 import Paper from "./Paper";
 import { chime, remind } from "./chime";
 import { counted, cut, forget, recover, Recorder, type Grant } from "./recorder";
@@ -9,10 +11,17 @@ import * as spool from "./spool";
 import Talk, { type Turn } from "./Talk";
 import WhoIsIt from "./WhoIsIt";
 
-export interface Handle { pause: () => void }
+/** `less`: samples at the end that were a spoken command, not part of the visit. */
+export interface Handle {
+  pause: (less?: number) => void; finish: (less?: number) => Promise<boolean>; start: () => void; resume: () => void; print: () => void;
+  forget: () => Promise<boolean>; reload: () => Promise<void>;
+  /** From `less` samples ago until `unhush`, the doctor talks to Scribe: that is kept out of the visit. */
+  hush: (less: number) => void; unhush: () => void;
+}
 interface Props {
   ref: Ref<Handle>; id: string; me: Me; known: Known[]; onBusy: (on: boolean) => void; onChange: () => Promise<unknown>;
-  onNext: () => Promise<void>; onClinic: () => void; onGone: () => void;
+  onNext: () => Promise<void>; onClinic: () => void; onGone: () => void; onFinished: (id: string) => void; guarded: boolean; onMicOff: () => void;
+  onPrivate: (on: boolean) => void; mic: () => MediaStream | undefined; early: () => Int16Array[]; onCalled: () => void; begin: { current: string | null };
 }
 const FAILED: Record<string, string> = {
   NO_AUDIO: "The recording was too short to use.",
@@ -21,7 +30,7 @@ const FAILED: Record<string, string> = {
   WRITING_BUSY: "The writing service did not answer for two minutes.",
 };
 
-export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext, onClinic, onGone }: Props) {
+export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext, onClinic, onGone, onFinished, guarded, onMicOff, onPrivate, onCalled, mic, early, begin }: Props) {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [rx, setRx] = useState<Rx | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -38,10 +47,17 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   const [unsure, setUnsure] = useState(false);
   const [deaf, setDeaf] = useState(0);
   const [byVoice, setByVoice] = useState(false);
+  const [ahead, setAhead] = useState<Early | null>(null);
+  const [spoken, setSpoken] = useState<Spoken>({}); // the patient's details as they are said; saved after Finish, once checked
+  const called = useRef(-1);
+  const [writing, setWriting] = useState(false);
+  const sound = useRef({ ear: new Loudness(), last: 0, since: 0, tries: 0, busy: false });
+  const seen = useRef(new Set<string>()); // additions of the second reading that this page has shown
   const recorder = useRef<Recorder | null>(null);
   const before = useRef(0);
   const sample = useRef<{ stop: () => void } | null>(null);
   const version = useRef(0);
+  const firstSeen = useRef<number | null>(null);
   const edits = useRef(0); // local changes not yet confirmed by the server
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<{ rx: Rx; ok: string[] } | null>(null);
@@ -50,7 +66,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   const take = useCallback((v: Visit) => {
     setVisit(v);
     version.current = v.version;
-    if (!edits.current) setRx(v.rx);
+    if (!edits.current) { setRx(v.rx); v.grew?.forEach((x) => seen.current.add(x)); }
   }, []);
   const load = useCallback(async () => take(await get<Visit>(`/v1/visits/${id}`)), [id, take]);
 
@@ -98,7 +114,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
 
   // ---- recording ---------------------------------------------------------------------------
 
-  const start = useCallback((source?: MediaStream) => run(async () => {
+  const start = useCallback((source?: MediaStream, earlier?: () => Int16Array[]) => run(async () => {
     // Anything an earlier page left on this device goes first: starting again closes the earlier stretch.
     if (!recorder.current && !(await recover(id))) throw new Error("Part of this visit is still on this device. Check the internet, then press again.");
     const { grant, ...v } = await post<Visit & { grant: Grant }>(`/v1/visits/${id}/start`);
@@ -106,7 +122,13 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     recorder.current?.dispose();
     setLiveOff(false);
     const r = new Recorder(id, {
-      text: (n, text, done) => { setLiveOff(false); setTurns((all) => {
+      text: (n, text, done, person) => {
+        if (person && Object.keys(person).length) setSpoken((p) => ({ ...p, ...person }));
+        // The words of the visit are a second chance to notice "Hey Scribe", if this device missed it.
+        if (/(?:^|[.?!,]\s*)(?:hey|hi|ok|okay),?\s+scribe\W*$/i.test(text) && called.current !== n) { called.current = n; onCalled(); }
+        text = text.replace(/(?:^|\s)(?:hey|hi|ok|okay),?\s+scribe\b.*$/i, ""); // talk with Scribe is not part of the visit
+        if (!text) return;
+        setLiveOff(false); setTurns((all) => {
         const key = `${grant.epoch}-${n}`;
         const at = all.findIndex((t) => t.key === key);
         return at < 0 ? [...all, { key, text, done, at: before.current + r.samples / 16000 }] : all.map((t, i) => (i === at ? { ...t, text, done } : t));
@@ -114,7 +136,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       spoken: (turn, words) => {
         chime();
         sample.current?.stop();
-        setMicOn(false); setByVoice(true); setError("");
+        setMicOn(false); setByVoice(true); setError(""); setAhead(null);
         setSeconds(before.current + r.samples / 16000);
         setTurns((all) => all.flatMap((t) => {
           const [epoch, n] = t.key.split("-").map(Number);
@@ -129,14 +151,14 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       deaf: () => setDeaf((n) => n + 1),
       problem: setError,
       online: setOnline,
-      level: setLevel,
-      stopped: () => { setMicOn(false); void load(); },
+      level: (rms) => { setLevel(rms); if (sound.current.ear.is(rms)) { sound.current.last = Date.now(); sound.current.since += 1; } },
+      stopped: () => { setMicOn(false); setAhead(null); void load(); },
       silent: setSilent,
     });
     recorder.current = r;
     try {
       setSilent(false);
-      await r.start(grant, source);
+      await r.start(grant, source ?? mic(), earlier);
       setMicOn(true);
       setByVoice(false);
       return v as Visit;
@@ -147,13 +169,14 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       throw new Error(denied ? "The browser is blocking the microphone. Click the lock icon beside the address, allow the microphone, then press resume."
         : "No microphone was found. Connect one and press resume, or use a recording instead.");
     }
-  }), [id, run, load, onChange]);
+  }), [id, run, load, onChange, mic, onCalled]);
 
-  const pause = useCallback(() => {
+  const pause = useCallback((less = 0) => {
     const r = recorder.current;
     if (!r?.capturing || !r.grant) return;
     r.stopMic(); // the microphone is off before anything is sent
-    const cutoff = r.settle(), epoch = r.grant.epoch;
+    const cutoff = r.settle(less), epoch = r.grant.epoch;
+    setAhead(null);
     chime();
     sample.current?.stop();
     setMicOn(false);
@@ -164,7 +187,6 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     });
     tell();
   }, [id, take, onChange]);
-  useImperativeHandle(ref, () => ({ pause }), [pause]);
 
   // No answer means private: a missed sentence can be said again, a private one cannot be unsaid.
   useEffect(() => {
@@ -199,11 +221,11 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     return gone;
   }, [id, run]);
 
-  const finish = useCallback(async (thenNext: boolean) => {
+  const finish = useCallback(async (thenNext: boolean, less = 0) => {
     const r = recorder.current;
     const live = r?.capturing && r.grant;
     r?.stopMic();
-    const total = live ? r.settle() : null;
+    const total = live ? r.settle(less) : null;
     if (live) await cut(id, live.epoch, total!); // an open question about privacy counts as yes
     sample.current?.stop();
     setMicOn(false);
@@ -216,7 +238,50 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       return v;
     });
     if (ok && thenNext) await onNext();
-  }, [id, run, onNext]);
+    else if (ok) onFinished(id);
+    return ok;
+  }, [id, run, onNext, onFinished]);
+  const listen = useCallback(() => void start(undefined, early), [start, early]);
+  const quietFrom = useRef(0);
+  const hush = useCallback((less: number) => {
+    const r = recorder.current;
+    if (!r?.capturing || r.hush) return;
+    quietFrom.current = Math.max(0, r.samples - less);
+    r.hush = true;
+  }, []);
+  const unhush = useCallback(() => {
+    const r = recorder.current;
+    if (!r?.hush || !r.grant) return;
+    r.hush = false;
+    if (!r.capturing) return; // finished or private: that end was cut off already
+    const epoch = r.grant.epoch, start = quietFrom.current, end = r.samples;
+    // The first words were recorded before they were known to be for Scribe. By now they have arrived; silence them there.
+    window.setTimeout(() => void post(`/v1/visits/${id}/aside`, { epoch, start, end }).catch(() => undefined), 1500);
+  }, [id]);
+
+  // "Hey Scribe, next patient": this slip was opened by voice, so it starts by itself.
+  useEffect(() => {
+    if (visit?.state !== "waiting" || begin.current !== id) return;
+    begin.current = null;
+    if (!visit.patient.no_recording) listen();
+  }, [visit?.state, visit?.patient.no_recording, id, begin, listen]);
+
+  // When the talk winds down the page is written while the patient is still there. More talk updates it.
+  useEffect(() => {
+    if (!micOn) return;
+    const s = sound.current;
+    Object.assign(s, { last: Date.now(), since: 0, tries: 0 });
+    const t = window.setInterval(() => {
+      if (s.busy || s.tries >= 4 || s.since < 80 || Date.now() - s.last < 6000 || recorder.current?.held || before.current * 16000 + (recorder.current?.samples ?? 0) < 25 * 16000) return;
+      s.busy = true; s.since = 0; s.tries += 1;
+      setWriting(true);
+      void post<{ ahead: Early | null }>(`/v1/visits/${id}/ahead`).then((r) => { if (r.ahead && recorder.current?.capturing) setAhead(r.ahead); }).catch(() => undefined)
+        .finally(() => { s.busy = false; setWriting(false); });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [micOn, id]);
+  const isPrivate = !micOn && !busy && !!visit && (visit.state === "paused" || visit.state === "recording");
+  useEffect(() => { onPrivate(isPrivate); return () => onPrivate(false); }, [isPrivate, onPrivate]);
 
   async function playSample(name: string) {
     const context = new AudioContext();
@@ -251,9 +316,9 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       pending.current = null;
       const at = edits.current;
       try {
-        const v = await put<Visit>(`/v1/visits/${id}/rx`, { version: version.current, ...work });
+        const v = await put<Visit>(`/v1/visits/${id}/rx`, { version: version.current, ...work, seen: [...seen.current] });
         version.current = v.version;
-        if (edits.current === at) edits.current = 0;
+        if (edits.current === at) { edits.current = 0; setRx(v.rx); v.grew?.forEach((x) => seen.current.add(x)); }
         setVisit(v);
         setError("");
       } catch (e) {
@@ -279,6 +344,18 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     timer.current = window.setTimeout(() => void flush(), ok ? 0 : 450);
   }, [flush, visit?.ok]);
 
+  const reload = useCallback(async () => { await flush(); await load(); void onChange(); }, [flush, load, onChange]);
+  useImperativeHandle(ref, () => ({
+    pause, finish: (less) => finish(false, less), start: listen, resume: () => void start(), print: () => setPrinting(true), reload, hush, unhush,
+    forget: async () => {
+      const on = !!recorder.current?.capturing;
+      if (on) pause();
+      const gone = await forgetLast(60);
+      if (on) await start();
+      return gone > 0;
+    },
+  }), [pause, finish, listen, start, reload, hush, unhush, forgetLast]);
+
   async function sign(print: boolean) {
     await flush();
     const ok = await run(() => post<Visit>(`/v1/visits/${id}/sign`, { version: version.current }));
@@ -286,12 +363,13 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   }
 
   if (!visit) return <p className="quiet pad">{error || "Opening…"}</p>;
+  const hold = visit.checking && !!visit.ready_at && (firstSeen.current ??= Date.now()) + 15000 > Date.now(); // usually a few seconds
   const open = visit.checks.filter((c) => c.level === "must" && (!visit.ok.includes(c.id) || !c.can_confirm));
 
   return (
     <div className="visit">
       <header className="who noprint">
-        <WhoIsIt patient={visit.patient} token={visit.token} onSaved={() => { void load(); void onChange(); }} />
+        <WhoIsIt patient={visit.patient} token={visit.token} filled={visit.filled ?? []} spoken={["recording", "paused"].includes(visit.state) ? { ...ahead?.patient, ...spoken } : {}} onSaved={() => { void load(); void onChange(); }} />
         {!micOn && visit.state !== "signed" && (
           <button className="plain" onClick={() => {
             if (window.confirm(`Delete this visit for ${visit.patient.name}? The recording and prescription will be gone.`)) void del(`/v1/visits/${id}`).then(async () => { await spool.purge(id); onGone(); }).catch((e) => setError(e.message));
@@ -301,14 +379,15 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       {error && <p className="note bad noprint" role="alert">{error}</p>}
 
       {["waiting", "recording", "paused"].includes(visit.state) && (
-        <Talk visit={visit} micOn={micOn} turns={turns} liveOff={liveOff} deaf={deaf > 0} online={online} seconds={seconds} level={level} silent={silent} busy={busy} unsure={unsure} byVoice={byVoice}
+        <Talk visit={visit} micOn={micOn} turns={turns} liveOff={liveOff} deaf={deaf > 0} online={online} seconds={seconds} level={level} silent={silent} busy={busy} guarded={guarded} onMicOff={onMicOff} unsure={unsure} byVoice={byVoice}
           onAnswer={(yes) => { if (yes) pause(); else recorder.current?.goOn(); }} onForget={forgetLast}
           onAgreed={() => void put(`/v1/patients/${visit.patient.id}`, { ...visit.patient, no_recording: false }).then(load).catch((e) => setError(e.message))}
-          onStart={() => void start()} onPause={pause} onFinish={(n) => void finish(n)}
+          onStart={() => void start()} onPause={() => pause()} onFinish={(n) => void finish(n)}
           onUpload={(f) => { const form = new FormData(); form.append("file", f); void run(() => post<Visit>(`/v1/visits/${id}/upload`, form)); }}
           onText={(text) => void run(() => post<Visit>(`/v1/visits/${id}/text`, { text }))}
           onHand={() => void run(() => post<Visit>(`/v1/visits/${id}/by-hand`))}
-          onSample={(n) => void playSample(n).catch(() => setError("The sample could not be played."))} />
+          onSample={(n) => void playSample(n).catch(() => setError("The sample could not be played."))}
+          ahead={<Ahead early={ahead} writing={writing} onFinish={() => void finish(false)} />} />
       )}
 
       {visit.state === "working" && (
@@ -339,9 +418,9 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
               onSay={async (body) => { await flush(); const v = await post<Visit & { heard: string; changed: number; question: string }>(`/v1/visits/${id}/${body instanceof FormData ? "say-audio" : "say"}`, body); edits.current = 0; take(v); return v; }} />
           </div>
           <footer className="signbar noprint">
-            <span role="status">{open.length ? `${open.length} thing${open.length > 1 ? "s" : ""} need${open.length > 1 ? "" : "s"} you before signing` : visit.checking ? "Second check is still running" : "Ready to sign"}</span>
-            <button disabled={busy || open.length > 0} onClick={() => void sign(false)}>Sign</button>
-            <button className="ink big" disabled={busy || open.length > 0} onClick={() => void sign(true)}>Sign and print</button>
+            <span role="status">{open.length ? `${open.length} thing${open.length > 1 ? "s" : ""} need${open.length > 1 ? "" : "s"} you before signing` : visit.checking ? "Second reading is looking for anything missed" : "Ready to sign"}</span>
+            <button disabled={busy || hold || open.length > 0} onClick={() => void sign(false)}>Sign</button>
+            <button className="ink big" disabled={busy || hold || open.length > 0} onClick={() => void sign(true)}>Sign and print</button>
           </footer>
         </>
       )}

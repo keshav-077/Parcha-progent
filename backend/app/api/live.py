@@ -7,7 +7,7 @@ import struct
 from fastapi import WebSocket, WebSocketDisconnect
 
 from app.api import auth, visits
-from app.audio import journal
+from app.audio import commands, journal
 from app.audio.privacy import Guard, Said
 from app.config import SAMPLE_RATE, get_settings
 from app.db.core import transaction
@@ -60,18 +60,18 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
         return
     await ws.accept()
     lock = asyncio.Lock()
-    now = {"epoch": 0, "end": 0, "stopped": 0}
+    now = {"epoch": 0, "end": 0, "stopped": 0, "aside": False}
 
     async def send(message: dict) -> None:
         async with lock:
             await ws.send_json(message)
 
     async def on_text(turn: int, text: str, done: bool) -> None:
-        if now["stopped"] == now["epoch"]:
-            return  # nothing said after a stop is shown
+        if now["stopped"] == now["epoch"] or now["aside"]:
+            return  # nothing said after a stop is shown, nor what was said to Scribe
         await guard.words(turn, text, done)
         if now["stopped"] != now["epoch"]:
-            await send({"type": "text", "turn": turn, "text": text, "done": done})
+            await send({"type": "text", "turn": turn, "text": text, "done": done, "person": commands.overheard(text)})
 
     async def stop(said: Said, how: str) -> None:
         epoch = now["stopped"] = now["epoch"]
@@ -102,6 +102,9 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
             if (data := message.get("bytes")) is None:
                 if message.get("text") == "go_on":  # the doctor says it was not a request
                     guard.held = None
+                elif message.get("text") in ("aside", "back"):  # the doctor talks to Scribe, which understands "go private" itself
+                    now["aside"] = message["text"] == "aside"
+                    guard.reset()
                 continue
             header: dict = {}
             try:
@@ -115,11 +118,11 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
             if epoch > now["epoch"]:
                 if now["epoch"]:
                     live.new_stretch()
-                now.update(epoch=epoch, end=0)
+                now.update(epoch=epoch, end=0, aside=False)
                 guard.reset()
             if epoch == now["epoch"] and end > now["end"]:  # replayed frames are saved but not shown again
                 now["end"] = end
-                if now["stopped"] != epoch and not guard.held:
+                if now["stopped"] != epoch and not guard.held and not now["aside"]:
                     guard.hear(pcm, end)
                     live.feed(pcm)
     except WebSocketDisconnect:

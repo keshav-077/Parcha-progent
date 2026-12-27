@@ -119,10 +119,22 @@ class HeardOther(Heard):
     why: Text = ""
 
 
+class HeardPerson(Heard):
+    """The patient's own details, if they were spoken."""
+    name: Text = ""
+    age: Num = None
+    age_unit: Text = Field("years", description="years, months or days")
+    birth_year: Num = None
+    birth_month: Num = None
+    sex: Text = Field("", description="M, F or O, only if it was said")
+    phone: Text = ""
+
+
 class HeardVisit(BaseModel):
     model_config = ConfigDict(extra="ignore")
     speakers: Annotated[list[HeardSpeaker], BeforeValidator(_list)] = Field(default_factory=list)
     patient_language: Text = "en"
+    patient: HeardPerson | None = None
     left_out: Annotated[list[HeardOther], BeforeValidator(_list)] = Field(default_factory=list)
     complaints: Annotated[list[HeardComplaint], BeforeValidator(_list)] = Field(default_factory=list)
     denied: Annotated[list[HeardItem], BeforeValidator(_list)] = Field(default_factory=list)
@@ -130,6 +142,7 @@ class HeardVisit(BaseModel):
     taking: Annotated[list[HeardMedicine], BeforeValidator(_list)] = Field(default_factory=list)
     allergies: Annotated[list[HeardAllergy], BeforeValidator(_list)] = Field(default_factory=list)
     no_allergies: Heard | None = None
+    habits: Annotated[list[HeardItem], BeforeValidator(_list)] = Field(default_factory=list)
     family_social: Annotated[list[HeardPast], BeforeValidator(_list)] = Field(default_factory=list)
     results: Annotated[list[HeardResult], BeforeValidator(_list)] = Field(default_factory=list)
     vitals: Annotated[list[HeardVital], BeforeValidator(_list)] = Field(default_factory=list)
@@ -157,6 +170,8 @@ class Item(BaseModel):
     lines: list[int] = Field(default_factory=list, max_length=40)
     by: Literal["heard", "doctor", "last_visit"] = "heard"
     held: bool = False  # nobody made clear whose this is: shown greyed, never printed, blocks signing
+    added: bool = False  # the first reading missed it; the coverage check put it here
+    quiet: bool = False  # kept in the record, not printed on the paper others may read
 
 
 class Allergy(Item):
@@ -171,6 +186,7 @@ class Vital(BaseModel):
     lines: list[int] = Field(default_factory=list, max_length=40)
     by: Literal["heard", "doctor", "last_visit"] = "heard"
     held: bool = False
+    added: bool = False
 
 
 class Medicine(BaseModel):
@@ -189,6 +205,7 @@ class Medicine(BaseModel):
     action: Literal["new", "continue", "change", "stop"] = "new"
     heard: str = Field("", max_length=300)
     held: bool = False
+    added: bool = False
     lines: list[int] = Field(default_factory=list, max_length=40)
     by: Literal["heard", "doctor", "last_visit"] = "heard"
 

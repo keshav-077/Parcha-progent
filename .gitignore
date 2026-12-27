@@ -14,6 +14,9 @@ benchmarks/runs/*.raw.json
 *.wav
 *.mp3
 *.m4a
+!frontend/public/samples/*.mp3
+# test recordings with their own licences, kept on this computer
+/data/
 # local agent/editor tooling, not project code
 .claude/
 .cursor/

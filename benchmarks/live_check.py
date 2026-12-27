@@ -4,10 +4,13 @@ import json
 import re
 import sys
 import time
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -18,6 +21,9 @@ RECORDINGS = {"te-fever": (30, r"paracetamol|dolo|calpol"), "hi-allergy-trap": (
 TWO = ("Doctor: Tell me.\nPatient: Cough for three days.\nDoctor: Take Ascoril syrup 5 ml three times a day for five days.\nPatient: Thank you doctor.\n"
        "Doctor: Next patient please. Come, sit. What happened?\nPatient: Doctor, my sugar is high, I am diabetic.\nDoctor: Start Metformin 500 twice a day after food for one month.")
 
+SMOKER = ("Doctor: Your name and age?\nPatient: My name is Ravi Kumar, 45, male.\nDoctor: What is the problem?\nPatient: Cough for two weeks.\nDoctor: Do you smoke?\nPatient: Ten a day for twenty years.\n"
+          "Doctor: Alcohol?\nPatient: Whisky, twice a week.\nDoctor: Anything in the family?\nPatient: My father had a heart attack at 50.\nDoctor: Get a chest X-ray and come back in three days.")
+
 
 def clinic() -> httpx.Client:
     c = httpx.Client(base_url=BASE, headers={CSRF: "1"}, timeout=60)
@@ -25,6 +31,35 @@ def clinic() -> httpx.Client:
     r.raise_for_status()
     c.headers["cookie"] = f"{COOKIE}={r.cookies.get(COOKIE) or re.search(COOKIE + '=([^;]+)', r.headers['set-cookie'])[1]}"
     return c
+
+
+def talk(c, clip: str) -> tuple[list[str], str]:
+    """Say a recorded request to Scribe. Returns what it asked the page to do, and what it said."""
+    pcm = wave.open(str(ROOT / "benchmarks" / "audio" / f"{clip}.wav")).readframes(10**8) + bytes(16000 * 2 * 12)
+    asked, said, sound = [], "", 0
+    with connect(BASE.replace("http", "ws", 1) + "/v1/assistant?sure=0", additional_headers={"cookie": c.headers["cookie"], "origin": BASE}, max_size=None) as ws:
+        for at in range(0, len(pcm), 3200):
+            try:
+                ws.send(pcm[at : at + 3200])
+                while True:
+                    m = ws.recv(timeout=0.09)
+                    if isinstance(m, bytes):
+                        sound += len(m)
+                        continue
+                    m = json.loads(m)
+                    if m["type"] == "do":
+                        asked.append(m["action"])
+                        ws.send(json.dumps({"type": "did", "id": m["id"], "ok": True}))
+                    said = m["text"] if m["type"] in ("said", "read") else said
+                    if m["type"] == "turn":
+                        ws.send(json.dumps({"type": "played", "asking": False}))
+                    if m["type"] == "end":
+                        return asked, f"{said} ({sound / 48000:.0f} s of speech)"
+            except TimeoutError:
+                pass
+            except ConnectionClosed:
+                break
+    return asked, said
 
 
 def wait(c, vid, limit=100):
@@ -60,6 +95,12 @@ def main() -> int:
         check("services configured", all(health.values()), str(health))
         page = mine.get("/")
         check("page loads", page.status_code == 200 and "<div id=\"root\"" in page.text)
+        engine = mine.get("/wake/sherpa-onnx-wasm-kws-main.wasm")
+        check("wake word engine is served", engine.status_code == 200 and engine.content[:4] == b"\0asm", f"{len(engine.content) / 1e6:.0f} MB")
+        asked, answer = talk(mine, "wake-waiting")
+        check("Scribe answers a spoken question aloud", not asked and re.search("(?i)wait|no one|nobody|patient", answer), answer)
+        asked, _ = talk(mine, "wake-start")
+        check("Scribe understands a request in ordinary words", asked == ["start"], str(asked))
         with ThreadPoolExecutor(2) as pool:
             done = {n: (v, t) for n, v, t in pool.map(spoken, RECORDINGS)}
         for n, (v, took) in done.items():
@@ -74,6 +115,13 @@ def main() -> int:
         mine.post(f"/v1/visits/{vid}/text", json={"text": TWO}).raise_for_status()
         v, _ = wait(mine, vid)
         check("two patients kept apart", v.get("two_patients") and "metformin" not in json.dumps(v["rx"]).lower())
+
+        vid = new("Walk-in patient", None)
+        mine.post(f"/v1/visits/{vid}/text", json={"text": SMOKER}).raise_for_status()
+        v, _ = wait(mine, vid)
+        who, history = v["patient"], json.dumps((v["rx"] or {}).get("history", [])).lower()
+        check("spoken name, age and sex filled", (who["name"], who["age"], who["sex"]) == ("Ravi Kumar", 45, "M"), str([who["name"], who["age"], who["sex"]]))
+        check("smoking, alcohol and family history on the page", all(re.search(w, history) for w in ("smok", "alcohol|drink|whisk", "father")), f"second reading added {v.get('added')}")
 
         vid = new("Simple", 45)
         mine.post(f"/v1/visits/{vid}/text", json={"text": TWO.split("Doctor: Next")[0] + "\nDoctor: Any allergies?\nPatient: No allergies."}).raise_for_status()
