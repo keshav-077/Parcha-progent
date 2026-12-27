@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, Up
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, select, text
 
 from app.api import auth, google, live, talk, visits
 from app.api.visits import ApiError
@@ -343,12 +343,7 @@ def get_visit(visit_id: str, clinic: str = Clinic):
 def remove(visit_id: str, clinic: str = Clinic):
     with transaction() as db:
         visit = visits.load(db, clinic, visit_id, lock=True)
-        db.add(Event(tenant_id=clinic, visit_id=visit_id, type="deleted", data={"state": visit.state}))
-        patient, others = visit.patient_id, db.scalar(select(func.count()).select_from(Visit).where(Visit.patient_id == visit.patient_id))
-        db.delete(visit)
-        if others == 1:
-            db.flush()
-            db.delete(db.get(Patient, patient))
+        visits.remove(db, visit)
     return {"ok": True}
 
 

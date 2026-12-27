@@ -1,0 +1,20 @@
+# For a slow connection: starts from the image that is live, so only what changed is downloaded and uploaded.
+#   BASE=<image that is live> infra/deploy.sh
+# The result has the same packages as the main Dockerfile, because uv follows the same lock file.
+ARG BASE
+FROM node:22-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM ${BASE}
+USER root
+ENV UV_HTTP_TIMEOUT=600 ORT_DISABLE_TELEMETRY=1
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-cache
+RUN rm -rf backend/app frontend/dist
+COPY backend/app ./backend/app
+COPY --from=web /web/dist ./frontend/dist
+USER scribe

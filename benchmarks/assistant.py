@@ -101,7 +101,7 @@ async def one(where: str, words: str, want, reply: str):
         signed = any(v.state == "signed" for v in db.query(Visit).filter(Visit.tenant_id == tenant))
     if said.strip() and not actions and assistant.off_limits(said, words):
         said = ONLY_APP  # what the app does with such a reply: it is never spoken
-    first = next((a for a in actions if a != "stop_talking"), None)
+    first = next((a for a in actions if a not in ("stop_talking", "wait_for_more")), None)
     wrong = []
     if not (first in want if isinstance(want, tuple) else first == want):
         wrong.append(f"did {first}, expected {want}")
@@ -117,7 +117,7 @@ async def one(where: str, words: str, want, reply: str):
 async def main():
     init_db()
     asks = [a for a in ASKS if not sys.argv[1:] or any(x.lower() in a[1].lower() for x in sys.argv[1:])]
-    limit, good = asyncio.Semaphore(4), 0
+    limit, good = asyncio.Semaphore(3), 0  # the free key allows few at once
 
     async def turn(a):
         async with limit:

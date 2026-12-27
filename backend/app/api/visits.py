@@ -304,6 +304,15 @@ def sign(db: Session, visit: Visit, version: int) -> None:
     log(db, visit, "signed", number=rev.number, hash=rev.content_hash, confirmed=sum(c.id in page["ok"] for c in found))
 
 
+def remove(db: Session, visit: Visit) -> None:
+    db.add(Event(tenant_id=visit.tenant_id, visit_id=visit.id, type="deleted", data={"state": visit.state}))
+    patient, others = visit.patient_id, db.scalar(select(func.count()).select_from(Visit).where(Visit.patient_id == visit.patient_id))
+    db.delete(visit)
+    if others == 1:
+        db.flush()
+        db.delete(db.get(Patient, patient))
+
+
 def reopen(db: Session, visit: Visit) -> None:
     if visit.state != "signed":
         raise ApiError(409, "STATE", "This prescription is not signed.")

@@ -1,0 +1,34 @@
+{
+ "yes": {
+  "text": "Yes, doctor?",
+  "s": 0.93
+ },
+ "listening": {
+  "text": "All right.",
+  "s": 0.73
+ },
+ "finished": {
+  "text": "Finished. Writing it now.",
+  "s": 2.54
+ },
+ "private": {
+  "text": "Private. I stopped recording.",
+  "s": 2.14
+ },
+ "again": {
+  "text": "Sorry, I didn't catch that. Say it again?",
+  "s": 2.62
+ },
+ "moment": {
+  "text": "One moment.",
+  "s": 0.96
+ },
+ "sign": {
+  "text": "Shall I sign it, doctor?",
+  "s": 1.35
+ },
+ "help": {
+  "text": "You can say: start, add a medicine, or sign it.",
+  "s": 3.5
+ }
+}

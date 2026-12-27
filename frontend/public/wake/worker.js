@@ -26,8 +26,8 @@ self.Module = {
 // while there is any sound a new listener starts every few tenths of a second, and each lives long enough for one "Hey Scribe".
 // Every listener gets the sound brought to the same loudness, so a quiet microphone works too.
 const EVERY = 4, LIFE = 26; // tenths of a second
-let levels = [], recent = [], since = 99, ears = [];
-const drop = () => { ears.forEach((e) => e.stream.free()); ears = []; };
+let levels = [], recent = [], since = 99, ears = [], second = 0; // second: tenths of a second left for another listener to agree
+const drop = () => { ears.forEach((e) => e.stream.free()); ears = []; second = 0; };
 function feed(ear, x) {
   const y = new Float32Array(x.length);
   for (let i = 0; i < x.length; i++) y[i] = Math.max(-1, Math.min(1, x[i] * ear.gain));
@@ -55,7 +55,7 @@ self.onmessage = (e) => {
   const heard = levels.filter((v) => v > 1e-5).sort((a, b) => a - b);
   const room = heard.length > 10 ? heard[Math.floor(heard.length * 0.2)] : 0;
   ears.forEach((ear) => feed(ear, x));
-  if (rms > Math.max(0.0008, 1.5 * room) && since >= EVERY) {
+  if (rms > Math.max(0.0008, 1.5 * room) && since >= EVERY && !second) {
     const ear = { stream: kws.createStream(), age: 0, gain: Math.min(40, 0.1 / Math.max(...levels.slice(-15), 1e-4)) };
     ear.stream.acceptWaveform(16000, new Float32Array(6400));
     recent.forEach((r) => feed(ear, r));
@@ -63,11 +63,20 @@ self.onmessage = (e) => {
     since = 0;
   }
   ears = ears.filter((ear) => ++ear.age <= (secret ? 42 : LIFE) || (ear.stream.free(), false));
-  for (const ear of ears) {
+  for (const ear of [...ears]) {
     while (kws.isReady(ear.stream)) {
       kws.decode(ear.stream);
-      if (kws.getResult(ear.stream).keyword) { postMessage(secret ? "continue" : ear.age); since = 0; return drop(); }
+      if (!kws.getResult(ear.stream).keyword) continue;
+      since = 0;
+      if (secret) { postMessage("continue"); return drop(); }
+      if (second) { postMessage("sure"); return drop(); } // two listeners that began at different moments heard it
+      postMessage(ear.age);
+      second = 4;
+      ears = ears.filter((x) => x !== ear);
+      ear.stream.free();
+      break;
     }
   }
+  if (second && !--second) drop();
 };
 importScripts("/wake/keywords.js", "/wake/sherpa-onnx-kws.js", "/wake/sherpa-onnx-wasm-kws-main.js");

@@ -30,7 +30,7 @@ def _tokens(text: str) -> list[str]:
 
 
 GREET = re.compile(r"(?i)hey|hi|hay|he|a|ok|okay|hello|हे|हाय|హే|హాయ్|ஹே|ಹೇ|ഹേ|হে|હે|ਹੇ")
-MISHEARD = re.compile(r"(?i)(de|sub|pre)?scri[bp]e[sd]?|script|scrib|cribe|స్క్రై\S*|स्क्रा\S*|ஸ்கிரை\S*")
+MISHEARD = re.compile(r"(?i)(de|sub|pre|re-?|his)?scri[bp]e[sd]?|script|scrib|cribe|స్క్రై\S*|स्क्रा\S*|ஸ்கிரை\S*")
 
 
 def called(text: str) -> int | None:
@@ -46,6 +46,22 @@ def called(text: str) -> int | None:
 def _strip_call(text: str) -> str:
     at = called(text)
     return " ".join(text.split()[at:]) if at is not None else re.sub(r"(?i)^\W*(hey|hi|ok|okay|hello)\b\W*", "", text)
+
+
+def after_call(text: str) -> str:
+    """The words after "Hey Scribe", if any."""
+    return re.sub(r"[\W_]+", "", _strip_call(text))
+
+
+# The three commands said a hundred times a day. Only when nothing else was said: then there is nothing to understand.
+PLAIN = {"start": "start", "juststart": "start", "startnow": "start", "startrecording": "start", "pleasestart": "start", "begin": "start",
+         "next": "next", "nextpatient": "next", "callthenextpatient": "next", "nextpatientplease": "next",
+         "done": "finish", "wearedone": "finish", "weredone": "finish", "imdone": "finish", "iamdone": "finish", "finish": "finish", "finished": "finish", "wearefinished": "finish"}
+
+
+def plain(text: str) -> str:
+    """"start", "next" or "finish" if that is all that was said after "Hey Scribe"."""
+    return PLAIN.get(after_call(text).lower(), "") if called(text) is not None else ""
 
 
 def _phone(text: str) -> tuple[str, str]:

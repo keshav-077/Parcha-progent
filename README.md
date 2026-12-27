@@ -41,6 +41,16 @@ New visitors see a sign-in page: Google (if its key is set), email and password,
 
 **Continue with Google.** In Google Cloud, create a web client with the return address `https://<your address>/v1/google/back`, publish the app under Audience, download the JSON, then run `infra/google.sh <file>` and `infra/deploy.sh`. Without it the button is not shown.
 
+## Scribe's voice
+
+With `SARVAM_API_KEY` set, one key does all three steps (`backend/app/providers/sarvam.py`): Saaras v4 hears, Sarvam 105B Conversations decides, Bulbul v4 Flash speaks. The model that decides gets text, and only when something besides "Hey Scribe" was said. If a step fails or the credit is used up, Gemini Live goes on with the words already heard (`providers/agent.py`), and Sarvam is left alone for a minute.
+
+## How Scribe takes turns
+
+`backend/app/api/talk.py` is one conversation. A pause is not the end: after 0.35 s of quiet the voice model is already asked, and while it decides, the quiet goes on being measured. What it wants to do is carried out after 0.9 s (start, finish), 1.2 s (changes) or 2.2 s (a medicine with no dose yet), and dropped if the doctor goes on speaking. Short answers ("All right", "Yes, doctor?") are kept in the browser (`frontend/public/voice`, made by `make_tour.py short`). The log has the time of every step (`scribe timing`), never what was said.
+
+`benchmarks/turns.py make` records requests that trail off, `test` compares the old and new rule on them, and `live URL` holds real conversations with pauses.
+
 ## Run it
 
 Python 3.12 through [uv](https://docs.astral.sh/uv/), Node 22, and a `.env` made from `.env.example`.

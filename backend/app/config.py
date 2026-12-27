@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     openrouter_api_key: str = ""
+    sarvam_api_key: str = ""  # the voice assistant uses Sarvam first when this is set
+    sarvam_brain: str = "sarvam-105b-conversations"
     # "Continue with Google" is shown only when both are set.
     google_client_id: str = ""
     google_client_secret: str = ""
@@ -42,6 +44,9 @@ class Settings(BaseSettings):
 
     live_model: str = "gemini-transcribe-live-1"
     assistant_models: str = "gemini-3.8-live,gemini-4-live,gemini-2.5-flash-native-audio-latest"  # speaks and acts: "Hey Scribe"
+    # Voice connections one copy of the app may hold open before they are needed. They save about a second on very short
+    # requests, but each counts against Google's limit on open sessions. A free key reaches it with a few doctors, so keep this at 1.
+    spare_connections: int = 1
     listen_models: str = "gemini-3.1-flash-lite,gemini-3.5-flash-lite"  # hear a few unclear seconds; the first hears Telugu better
     transcribe_models: str = "gemini-transcribe-1,gemini-3.5-transcribe"
     whisper_model: str = "whisper-large-v3"  # Groq, last resort: no speaker separation

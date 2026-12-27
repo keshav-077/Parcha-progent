@@ -5,6 +5,7 @@ Description: >
 
 Parameters:
   Image: { Type: String, Description: Full image address with digest }
+  Sarvam: { Type: String, Default: "no", AllowedValues: ["yes", "no"], Description: "The secret also holds SARVAM_API_KEY" }
   Google: { Type: String, Default: "no", AllowedValues: ["yes", "no"], Description: "The secret also holds GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (infra/google.sh)" }
   AiKeysArn: { Type: String, Description: "Secret with GEMINI_API_KEY and GROQ_API_KEY, created by deploy.sh" }
   CloudFrontPrefixList: { Type: String, Description: "Addresses CloudFront connects from, in this region" }
@@ -13,6 +14,7 @@ Parameters:
 
 Conditions:
   HasGoogle: !Equals [!Ref Google, "yes"]
+  HasSarvam: !Equals [!Ref Sarvam, "yes"]
 
 Resources:
   # ---- network: public subnets for the balancer and app, private ones for the database only ----------------------
@@ -138,6 +140,7 @@ Resources:
             - { Name: DB_PASSWORD, ValueFrom: !Ref DatabasePassword }
             - { Name: GEMINI_API_KEY, ValueFrom: !Sub "${AiKeysArn}:GEMINI_API_KEY::" }
             - { Name: GROQ_API_KEY, ValueFrom: !Sub "${AiKeysArn}:GROQ_API_KEY::" }
+            - !If [HasSarvam, { Name: SARVAM_API_KEY, ValueFrom: !Sub "${AiKeysArn}:SARVAM_API_KEY::" }, !Ref AWS::NoValue]
             - !If [HasGoogle, { Name: GOOGLE_CLIENT_ID, ValueFrom: !Sub "${AiKeysArn}:GOOGLE_CLIENT_ID::" }, !Ref AWS::NoValue]
             - !If [HasGoogle, { Name: GOOGLE_CLIENT_SECRET, ValueFrom: !Sub "${AiKeysArn}:GOOGLE_CLIENT_SECRET::" }, !Ref AWS::NoValue]
           LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: app } }

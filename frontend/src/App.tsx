@@ -7,6 +7,7 @@ import { Ears, type Do, type EarState } from "./ears";
 import NewPatient from "./NewPatient";
 import Scribe from "./Scribe";
 import SignIn from "./SignIn";
+import type { Shared } from "./Signed";
 import VisitView, { type Handle } from "./VisitView";
 
 const MARK: Record<State, [React.ReactNode, string]> = {
@@ -81,7 +82,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
   ears.current ??= new Ears({
     state: (s) => { setEar(s); if (s === "hearing") setNote(""); }, words: setHeard, said: setReply, note: setNote, dead: setDead,
     level: (v) => { level.current = Math.max(v, level.current * 0.7); },
-    proven: () => { setReply(""); if (!ears.current.recording) yes(); visit.current?.hush(ears.current.since()); },
+    proven: () => { setReply(""); visit.current?.hush(ears.current.since()); },
     act: (d) => act.current(d), changed: () => changed.current(), over: () => visit.current?.unhush(),
     resume: () => { yes(); visit.current?.resume(); },
     desk: () => ({ visit: place.current, recording: ears.current.recording, ...manner.current }),
@@ -157,7 +158,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
   }
   useEffect(() => { ears.current.recording = busy; }, [busy]);
   useEffect(() => { place.current = open ?? ""; }, [open]);
-  changed.current = () => { void refresh(); void visit.current?.reload(); };
+  changed.current = () => { void refresh(); void visit.current?.reload(); void get<Me>("/v1/me").then(setMe).catch(() => undefined); };
   useEffect(() => { try { manner.current = { ...manner.current, ...JSON.parse(localStorage.getItem(MANNER) ?? "{}") }; } catch { /* the usual way */ } }, []);
   /** When a visit ends, Scribe asks for what nobody mentioned and offers to sign, unless the doctor has already moved on. */
   const onFinished = useCallback((id: string) => { if (wanted.current && manner.current.voice !== "off") follow.current = id; }, []);
@@ -187,6 +188,14 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
       if (d.action === "forget") return did(!!(await visit.current?.forget()), "There was nothing to delete.");
       if (d.action === "open") { setOpen(d.visit!); place.current = d.visit!; return did(true); }
       if (d.action === "print") { visit.current?.print(); return did(true); }
+      if (d.action === "home") { setOpen(null); place.current = ""; void refresh(); return did(true); }
+      if (d.action === "register") { const a = document.createElement("a"); a.href = "/v1/day.csv"; a.download = ""; a.click(); return did(true); }
+      if (d.action === "tour") { window.setTimeout(onTour, 1500); return did(true); }
+      if (d.action === "copy" || d.action === "whatsapp") {
+        const ask = new CustomEvent<Shared>("scribe-share", { detail: { language: d.action === "copy" ? d.language : undefined, done: false } });
+        window.dispatchEvent(ask);
+        return did(ask.detail.done, ask.detail.done ? undefined : d.action === "copy" ? "The signed prescription is not on the screen." : "The message is ready. The browser needs one tap on the WhatsApp button.");
+      }
       if (d.action === "voice") {
         manner.current = { voice: d.mode || manner.current.voice, language: d.language || manner.current.language };
         try { localStorage.setItem(MANNER, JSON.stringify(manner.current)); } catch { /* until the page is closed */ }
@@ -234,6 +243,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
 
   return (
     <>
+    <div className={`glow ${asleep ? "off" : ear}`} aria-hidden="true" />
     <div className="desk" inert={!!tour}>
       <aside className="rail noprint">
         <div className="brand"><img src="/icon.svg" alt="" width={34} height={34} /><div><b>Parcha</b><small>{me.profile.clinic || "Your clinic"}</small></div></div>

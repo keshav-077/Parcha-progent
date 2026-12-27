@@ -5,6 +5,8 @@ import Letterhead from "./Letterhead";
 import { timingText } from "./Paper";
 
 interface Props { visit: Visit; me: Me; printNow: boolean; onPrinted: () => void; onEdit: () => void; onNext: () => void; onClinic: () => void }
+/** What the doctor asks Scribe to do with the signed slip. `done` goes back to Scribe. */
+export interface Shared { language?: string; done: boolean }
 const ICON = [Sunrise, Sun, Sunset, Moon];
 
 function Rows({ title, items }: { title: string; items: string[] }) {
@@ -82,6 +84,16 @@ export default function Signed({ visit, me, printNow, onPrinted, onEdit, onNext,
 
   const digits = visit.patient.phone.replace(/\D/g, "");
   const wa = copy && `https://wa.me/${digits ? (digits.length === 10 ? `91${digits}` : digits) : ""}?text=${encodeURIComponent(copy.message)}`;
+
+  useEffect(() => {
+    const share = (e: Event) => {
+      const ask = (e as CustomEvent<Shared>).detail;
+      if (ask.language) { if (ask.language in me.languages) { setLang(ask.language); ask.done = true; } }
+      else if (wa) ask.done = !!window.open(wa, "_blank", "noopener"); // most browsers want a real tap for this
+    };
+    window.addEventListener("scribe-share", share);
+    return () => window.removeEventListener("scribe-share", share);
+  }, [wa, me.languages]);
 
   return (
     <div className="signed">

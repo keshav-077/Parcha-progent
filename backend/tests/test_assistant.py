@@ -1,12 +1,15 @@
 """What Scribe may and may not do, whatever the voice model asks for."""
 import asyncio
 import json
+import threading
+import time
 from contextlib import asynccontextmanager
 
 import pytest
 from app.api import talk, visits
 from app.audio import assistant, journal
 from app.audio.assistant import Desk
+from app.config import get_settings
 from app.db import core
 from app.db.models import AudioFrame, Tenant
 from app.main import app
@@ -15,6 +18,7 @@ from conftest import Writer
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from starlette.websockets import WebSocketDisconnect
+from test_app import TWO_VISITS, Splitter
 
 DOLO = {"name": "Dolo", "strength": "650", "frequency": "BD", "duration": "3 days", "food": "after", "lines": [1]}
 TELMA = {"name": "Telma", "frequency": "OD", "morning": 1, "duration": "1 month", "lines": [1]}
@@ -218,11 +222,28 @@ def model(*events):
     seen = []
 
     class Link:
+        reads_words = False
+
+        def accept(self):
+            pass
+
+        def drop(self):
+            pass
+
+        def current(self, call_id=""):
+            return True
+
+        async def begin(self):
+            pass
+
         async def hear(self, pcm):
             pass
 
         async def flush(self):
-            pass
+            seen.append("flush")
+
+        async def context(self, text):
+            seen.append(text)
 
         async def tell(self, text):
             seen.append(text)
@@ -233,30 +254,64 @@ def model(*events):
         async def events(self):
             await asyncio.sleep(0.05)
             for e in events:
-                yield e
+                if isinstance(e, float):
+                    await asyncio.sleep(e)
+                else:
+                    yield e
             await asyncio.sleep(5)
 
     @asynccontextmanager
-    async def connect(system, tools):
+    async def connect(system, tools, *_):
         seen.append(system)
         yield Link()
     return connect, seen
 
 
 @asynccontextmanager
-async def nobody(system, tools):
+async def nobody(system, tools, *_):
     raise agent.AgentUnavailable("busy")
     yield
 
 
-def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok": True}):
+class Ear:
+    """Hears speech in frames that begin with 1."""
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.spoken = self.quiet = 0.0
+        self.starts, self.speaking = 0, False
+
+    def feed(self, pcm):
+        was, self.speaking = self.speaking, pcm[0] == 1
+        self.quiet = 0.0 if self.speaking else self.quiet + 0.1
+        self.spoken += 0.1 * self.speaking
+        self.starts += self.speaking and not was
+        return self.speaking and not was
+
+
+def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok": True}, sound=()):
+    """`sound`: 1 a tenth of a second of speech, 0 of quiet, a fraction: that many seconds pass."""
+    monkeypatch.setattr(talk.turns, "Ear", Ear)
+    monkeypatch.setattr(talk, "MORE_S", 0.3)
+    monkeypatch.setattr(talk, "ANSWER_S", 0.3)
     monkeypatch.setattr(talk, "LiveText", Words)
     monkeypatch.setattr(agent, "connect", connect)
     monkeypatch.setattr(talk, "UNPROVEN_S", 0.6)
-    monkeypatch.setattr(talk, "SLOW_S", 0.1)
+    monkeypatch.setattr(talk, "SLOW_S", 3.5 if sound else 0.1)
+    monkeypatch.setattr(talk, "WAIT_S", 0.1)
     Words.script, out = words, []
     with doctor.http.websocket_connect(f"/v1/assistant?{query}") as ws:
         ws.send_bytes(b"\0" * 3200)
+
+        def play():
+            for x in sound:
+                if x in (0, 1):
+                    ws.send_bytes(bytes([x]) * 3200)
+                else:
+                    time.sleep(x)
+        if sound:
+            threading.Thread(target=play, daemon=True).start()
         while True:
             m = ws.receive()
             if m["type"] == "websocket.close":
@@ -269,7 +324,9 @@ def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok"
             if m["type"] == "do":
                 ws.send_text(json.dumps({"type": "did", "id": m["id"], **page(m)}))
             if m["type"] == "turn":
-                ws.send_text(json.dumps({"type": "played", "asking": False}))
+                ws.send_text(json.dumps({"type": "played", "asking": m["asking"]}))
+            if m["type"] == "clip":
+                ws.send_text(json.dumps({"type": "played", "clip": m["name"]}))
             if m["type"] == "end":
                 return out
 
@@ -281,7 +338,7 @@ def kinds(out):
 def test_a_request_in_any_words_is_carried_out_by_the_page(doctor, monkeypatch):
     connect, _seen = model(("call", ("1", "start_visit", {})))
     out = converse(doctor, monkeypatch, "Hey Scribe, begin, I don't have his details", connect)
-    assert [m["action"] for m in out if m["type"] == "do"] == ["start"] and kinds(out) == ["do", "end"]
+    assert [m["action"] for m in out if m["type"] == "do"] == ["start"] and kinds(out) == ["clip", "do", "end"] and out[-3]["name"] == "listening"
 
 
 def test_without_hey_scribe_nothing_is_done_and_nothing_is_said(doctor, monkeypatch):
@@ -337,6 +394,125 @@ def test_a_reply_ends_at_its_question_however_long_the_model_rambles(doctor, mon
     assert [m["text"] for m in out if m["type"] == "said"][-1] == "What is the name?" and kinds(out).count("sound") <= 4
 
 
+ON = (1, 1, 1)
+OFF = (0,) * 12
+
+
+def test_nothing_is_done_while_the_doctor_only_pauses(doctor, monkeypatch):
+    """The model answers in the pause. The doctor goes on, so the first half is dropped and only the whole request counts."""
+    connect, seen = model(0.2, ("call", ("1", "finish_visit", {})), ("cancelled", None), 0.8, ("call", ("2", "start_visit", {})))
+    out = converse(doctor, monkeypatch, "Hey Scribe, we are not done, start again", connect, sound=(*ON, 0, 0, 0, 0, 0.5, *ON, *OFF))
+    assert [m["action"] for m in out if m["type"] == "do"] == ["start"] and seen.count("flush") == 2
+    assert [k for k in kinds(out) if k in ("thinking", "hearing")] == ["thinking", "hearing", "thinking"]
+
+
+def test_a_reply_prepared_in_a_pause_is_not_heard(doctor, monkeypatch):
+    connect, _ = model(0.2, ("audio", b"\0\0"), ("said", "Which one?"), ("interrupted", None), 0.8, ("call", ("1", "look_up", {"what": "today"})), ("said", "Nobody is waiting."), ("audio", b"\0\0"), ("turn", None))
+    out = converse(doctor, monkeypatch, "Hey Scribe, who is waiting", connect, sound=(*ON, 0, 0, 0, 0, 0.5, *ON, *OFF))
+    assert [m["text"] for m in out if m["type"] == "said"] == ["Nobody is waiting."] and kinds(out).count("sound") == 1
+
+
+def test_an_unfinished_sentence_is_waited_for_and_then_asked_about(doctor, monkeypatch):
+    monkeypatch.setattr(talk, "THINK_S", 1.0)
+    connect, seen = model(0.1, ("call", ("1", "wait_for_more", {})), ("turn", None))
+    out = converse(doctor, monkeypatch, "Hey Scribe, the name is", connect, sound=(*ON, *OFF, *OFF, 1.0))
+    assert ("wait_for_more", {"done": False, "why": "The doctor has not gone on.", "next": "Ask in a few words for the part that is missing."}) in seen
+    assert "do" not in kinds(out)
+
+
+def test_only_hey_scribe_is_answered_with_yes_doctor(doctor, monkeypatch):
+    monkeypatch.setattr(talk, "THINK_S", 1.0)
+    connect, _ = model(0.1, ("call", ("1", "wait_for_more", {})), ("turn", None))
+    assert [m["name"] for m in converse(doctor, monkeypatch, "Hey Scribe", connect, sound=(*ON, *OFF, *OFF, *OFF)) if m["type"] == "clip"] == ["yes"]
+
+
+@pytest.mark.parametrize("events", [[("call", ("1", "stop_talking", {}))], [("turn", None)]])
+def test_it_never_ends_without_a_word_after_hey_scribe(doctor, monkeypatch, events):
+    connect, _ = model(*events)
+    assert [m["name"] for m in converse(doctor, monkeypatch, "Hey Scribe, mumble", connect) if m["type"] == "clip"] == ["again"]
+
+
+@pytest.mark.parametrize(("query", "listens"), [("", True), ("recording=1", False)])
+def test_it_listens_on_after_speaking_but_not_into_a_recorded_visit(doctor, monkeypatch, query, listens):
+    connect, _ = model(("call", ("1", "look_up", {"what": "today"})), ("said", "Nobody is waiting."), ("audio", b"\0\0"), ("turn", None))
+    out = converse(doctor, monkeypatch, "Hey Scribe, who is waiting", connect, query)
+    assert next(m for m in out if m["type"] == "turn")["listen"] is listens
+
+
+def test_a_connection_made_ready_takes_no_sound_until_it_is_begun(doctor, monkeypatch):
+    connect, seen = model(("call", ("1", "start_visit", {})))
+    monkeypatch.setattr(get_settings(), "spare_connections", 1)
+    monkeypatch.setattr(talk, "LiveText", Words)
+    monkeypatch.setattr(agent, "connect", connect)
+    Words.script = "Hey Scribe, start"
+    with doctor.http.websocket_connect("/v1/assistant?spare=1") as ws:
+        ws.send_bytes(b"\1" * 3200)
+        time.sleep(0.3)
+        assert not any("TODAY'S LIST" in str(x) for x in seen)
+        ws.send_text(json.dumps({"type": "begin", "visit": "", "recording": False, "voice": "normal", "language": "", "sure": False}))
+        ws.send_bytes(b"\0" * 3200)
+        got = []
+        while not got or got[-1]["type"] != "do":
+            got.append(ws.receive_json())
+        assert got[-1]["action"] == "start" and any("TODAY'S LIST" in str(x) for x in seen)
+
+
+def two_patients(doctor):
+    return doctor.typed(Splitter(), TWO_VISITS, **RAVI)
+
+
+def test_a_blocked_signature_says_what_the_problem_is_and_explains_it(doctor):
+    d = desk(two_patients(doctor))
+    message = assistant.review(d)[1]
+    assert "someone new" in message and "Come in" in message and "Is it all Ravi" in message and "on the screen" not in message
+    r = ask(d, "explain", "what's that?")
+    assert "started talking" in r["why"] and "Come in" in str(r["was_said"]) and "move the second part" in r["choices"]
+
+
+def test_two_patients_are_separated_by_voice_only_after_a_yes(doctor):
+    v = two_patients(doctor)
+    d = desk(v)
+    assistant.review(d)
+    r = ask(d, "separate_patients", "move it to a new patient", choice="move_second")
+    assert not r["done"] and "shall I move the second part" in r["next"] and len(doctor.ok("GET", "/v1/day")["visits"]) == 1
+    assert not ask(d, "separate_patients", "no wait", choice="move_second")["done"]
+    r = ask(d, "separate_patients", "yes", choice="move_second")
+    assert r["done"] and "new slip" in r["say"] and len(doctor.ok("GET", "/v1/day")["visits"]) == 2
+
+
+def test_it_is_all_one_patient_needs_only_the_yes_to_that_question(doctor):
+    d = desk(two_patients(doctor))
+    assistant.review(d)
+    assert ask(d, "separate_patients", "yes, all Ravi", choice="all_one_patient")["done"]
+
+
+def test_a_warning_is_explained_but_delicate_words_are_not_read_out(doctor):
+    v = doctor.typed(Writer(extract={"speakers": [{"id": "Doctor", "role": "doctor"}, {"id": "Patient", "role": "patient"}], "allergies": [{"to": "Penicillin", "lines": [2]}],
+                                     "medicines": [{"name": "Augmentin", "strength": "625", "frequency": "BD", "duration": "5 days", "lines": [1]}]}), "Doctor: Take Augmentin 625 twice a day for 5 days\nPatient: I have HIV and I am allergic to penicillin", **RAVI)
+    r = ask(desk(v), "explain", "why can't I sign?")
+    assert "allergic" in r["why"] and "was_said" not in r and "removed by voice" in r["choices"]
+
+
+@pytest.mark.parametrize(("name", "args", "seconds"), [("go_private", {}, 0.35), ("start_visit", {}, 0.9), ("change_prescription", {"instruction": "add Dolo"}, 2.2),
+                                                       ("change_prescription", {"instruction": "add Dolo 650 three times a day"}, 1.2), ("change_prescription", {"instruction": "remove Dolo"}, 1.2)])
+def test_a_bare_medicine_is_waited_for_longest(name, args, seconds):
+    assert assistant.patience(name, args) == seconds
+
+
+def test_a_medicine_added_without_strength_is_asked_about_at_once(doctor):
+    v = visit(doctor, DOLO, who=RAVI)
+    llm.set_llm(Writer(amend={"changes": [{"op": "add", "section": "medicines", "medicine": {"name": "Pan", "frequency": "OD", "morning": 1, "duration": "5 days"}}]}))
+    r = ask(desk(v), "change_prescription", "add Pan every morning for 5 days", instruction="add Pan every morning for 5 days")
+    assert r["done"] and "strength" in r["next"]
+
+
+def test_the_dose_is_read_aloud_too(doctor):
+    v = visit(doctor, {"name": "Ascoril", "form": "syrup", "dose": "5 ml", "frequency": "TDS", "duration": "5 days", "lines": [1]}, who=RAVI, text="Doctor: Take Ascoril syrup 5 ml three times a day for 5 days\nPatient: no allergies")
+    rx = assistant.Rx.model_validate(v["rx"])
+    assert "5 ml" in assistant.reading(rx)
+    assert not assistant.was_read(rx, "Ascoril syrup, three times a day") and assistant.was_read(rx, "Ascoril syrup, 5 ml, three times a day, for five days")
+
+
 def test_a_conversation_needs_a_clinic(doctor):
     with pytest.raises(WebSocketDisconnect), TestClient(app).websocket_connect("/v1/assistant") as ws:
         ws.receive_json()
@@ -354,3 +530,19 @@ def test_what_was_said_to_scribe_becomes_silence_in_the_recording(doctor):
     assert got.seconds == 4 and got.lost_seconds == 0 and got.pcm[(16000 + 800) * 2 : (32000 + 800) * 2] == bytes(32000) and got.pcm[:4] == b"\x01\x02\x01\x02" and got.pcm[-2:] == b"\x01\x02"
 
 
+
+
+@pytest.mark.parametrize("words", ["Hey Scribe", "scribe", "Hey, Scribe."])
+@pytest.mark.parametrize("name", ["start_visit", "set_voice", "next_patient", "finish_visit"])
+def test_nothing_is_done_when_only_its_name_was_said(doctor, monkeypatch, words, name):
+    """The model guesses when it hears only its name: on a microphone with a hard noise filter it opened a visit five times in eight."""
+    connect, _ = model(0.1, ("call", ("1", name, {"mode": "off"})), ("turn", None))
+    monkeypatch.setattr(talk, "MORE_S", 1.0)
+    out = converse(doctor, monkeypatch, words, connect, "sure=1", sound=(*ON, *OFF, *OFF, *OFF))
+    assert "do" not in kinds(out)
+
+
+@pytest.mark.parametrize(("words", "action"), [("Hey Scribe, start", "start"), ("Hey Scribe, next patient.", "next"), ("Hey Scribe", ""), ("Hey Scribe, start Dolo 650", ""), ("we are done with the tablets", ""), ("Hey Scribe, don't start", "")])
+def test_only_the_bare_command_skips_the_model(words, action):
+    from app.audio import commands
+    assert commands.plain(words) == action

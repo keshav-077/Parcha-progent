@@ -16,6 +16,7 @@ benchmarks/runs/*.raw.json
 *.m4a
 !frontend/public/samples/*.mp3
 !frontend/public/tour/*.mp3
+!frontend/public/voice/*.mp3
 # test recordings with their own licences, kept on this computer
 /data/
 # local agent/editor tooling, not project code

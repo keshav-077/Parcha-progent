@@ -270,3 +270,21 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - `App.tsx` is a gate (`SignIn`, then `Desk`, with `Guide` on top the first time). A clinic that already has visits does not get the tour. "Seen" is an `Event`, so the live database needed no change.
 - Google: server-side code flow (`api/google.py`). An email that already has a password is refused, or whoever typed that email first would share its real owner's clinic.
 - Found while making it: the second reading added "No hypertension" beside "No high blood pressure or diabetes" (`cover.stems` now knows a few true synonyms), and the model wrote "1 tablet" that nobody said (`build.ONE`).
+
+## 15. Turn-taking, answers and explanations, 27 December 2026
+
+- Reported by the user from the live site: slow after "Hey Scribe", could not tell a pause from the end, sometimes silent, and it said something must be settled before signing but not what.
+- Cause of the cut-offs: a fixed 0.9 s of quiet, by loudness. On 240 made-up cases (4 languages, pauses of 0.5 to 2 s, fan and talk noise) that rule ended 147 too early (`benchmarks/turns.py test`).
+- Now: Silero hears speech (`audio/turns.py`); after 0.35 s of quiet the voice model is asked, and decides from the meaning in about 0.8 s. Its request is carried out only after 0.9 to 2.2 s of quiet (`assistant.patience`) and dropped if the doctor goes on. `wait_for_more` is the model's way to say that the sentence is unfinished.
+- Real-time conversations with pauses of 1.0 and 1.8 s (`turns.py live`): 18 of 20 not cut; one of the other two was already a complete request, the other only read aloud. In the browser: with a ready connection, listening 1.3 to 2.2 s after "start" and "Finished" 1.0 to 1.1 s after "we are done"; without one, up to 2.9 and 2.1 s.
+- Tried and refused: Smart Turn v3.2 (tone only) could not tell unfinished from finished here (0.67 against 0.65 in English).
+- `explain` and `separate_patients`: a blocked signature is explained from the app's own check and settled by voice, after a yes.
+- The read-back left out doses such as "5 ml". Fixed; `was_read` now demands them.
+- The free Gemini key refuses a handful of voice sessions at once ("exceeded your current quota"). So only one connection is made ready in advance on each copy (`SPARE_CONNECTIONS`): it saves about 0.9 s on short requests. Raise it once billing is on.
+- Not done: interrupting Scribe by just speaking. It needs echo cancelling, which cannot be tested without real speakers.
+
+## 16. Sarvam first, 27 December 2026
+
+- Decided by the user: Sarvam is the main voice agent, Gemini the backup; Scribe should feel like Alexa and reduce manual work; it acts only when told to.
+- Found on the user's own microphone (hard noise gate, exact silence between words): given only "Hey Scribe", Gemini Live started a visit 5 times in 8, in the live version too. Now the name alone is answered by the page's report, and no action runs without other words.
+- `providers/sarvam.py` gives the same events as the Gemini link. The consultation itself still uses Gemini.

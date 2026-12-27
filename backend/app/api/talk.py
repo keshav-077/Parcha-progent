@@ -3,29 +3,46 @@
 Two listeners run side by side. The live recogniser shows the words, proves that "Hey Scribe" was really said, and is what
 every name and number is checked against. The voice model understands and answers. If it cannot be reached, fixed rules
 still start, finish, call the next patient and go private. "Go private" never waits for a model.
+
+A pause is not the end. After a third of a second of quiet the voice model is already asked, and it decides from the meaning
+while the quiet goes on. Nothing is carried out or heard until it has been quiet long enough for that request. If the doctor
+goes on speaking, what the model prepared is dropped and both parts are one request.
 """
 import asyncio
 import json
 import logging
 import re
+import time
+from collections import deque
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 
 from app.api import auth, visits
 from app.api.live import _same_origin
-from app.audio import assistant, commands
+from app.audio import assistant, commands, turns
 from app.audio.assistant import Desk
-from app.config import SAMPLE_RATE
+from app.config import SAMPLE_RATE, get_settings
 from app.db.core import transaction
 from app.providers import agent
 from app.providers.live import LiveText
 
 log = logging.getLogger("parcha.talk")
 ANSWER_S = 8.0  # after a question, no "Hey Scribe" is needed for this long
+MORE_S = 6.0  # and after anything else Scribe says: "what's that?"
+PLAIN_S = 0.7  # of quiet before a plain "start", "next patient" or "we are done" is carried out
+NAME_S = 1.2  # seconds of speech: "Hey Scribe" alone is shorter
+EARLY_S = 0.35  # of quiet: the model is asked already
+SPEAK_S = 0.9  # of quiet before Scribe's own words are heard
+THINK_S = 3.5  # after "add Dolo and...": how long to wait before asking for the rest
+NOISE_S = 2.5  # somebody else keeps talking: no new words for this long is an end too
+MOMENT_S = 2.2  # without any sign, "one moment please"
+SPARE_S = 240.0  # a connection made ready before it is needed is given up after this long
 LONGEST_S = 120.0
 UNPROVEN_S = 7.0  # the device woke, but nobody said "Hey Scribe"
+WAIT_S = 6.0  # and this much more before saying that the service is busy
 SLOW_S = 3.5  # the model has not reacted to words the rules understand
 LONGEST_REPLY = 30  # words; the read-back may be longer
+SAID_FIRST = ("start_visit", "next_patient", "finish_visit")  # confirmed when decided; if it then fails, Scribe says why
 ONLY_APP = "I can only help with the clinic app. Medical decisions are yours, doctor."
 BUSY = "The voice service is busy. You can say start, finish, next patient, or go private."
 
@@ -50,9 +67,28 @@ class Talk:
         self.tasks: set[asyncio.Task] = set()
         self.settled = asyncio.Event()
         self.live: LiveText | None = None
+        self.waiting_for_more = False
         self.used = review  # an app action or fact stands behind what Scribe says
         self.replying = False
         self.spoken = False  # Scribe is speaking, or has just spoken
+        self.ear = turns.Ear() if turns.available() else None
+        self.asked_model = False  # this pause was already handed to the model
+        self.playing = False  # Scribe's voice is in the room: the page sends silence
+        self.answers = 0  # how often Scribe has answered since "Hey Scribe"
+        self.sorry = 0
+        self.greeted = False
+        self.ruling = False
+        self.busy = False  # something is being written: do not hang up
+        self.begun = asyncio.Event()
+        self.more = asyncio.Event()  # more than the name was said: the model may hear it
+        if sure or review:
+            self.more.set()  # a tap on the badge: there is no name in the sound
+        self.word_at = 0.0  # when the last new word was recognised
+        self.moment: asyncio.Task | None = None
+        self.own_words = agent.order()[0] == "sarvam"  # the provider brings the live words itself
+        self.tape: deque[bytes] = deque(maxlen=150)  # the last seconds, in case another provider has to take over
+        self.pause_at = 0  # how often speech had begun when the model was asked
+        self.since: dict[str, float] = {}
 
     # ---- small things ---------------------------------------------------------------------------
 
@@ -94,21 +130,181 @@ class Talk:
             self.timer.cancel()
             self.timer = None
 
+    def clock(self, step: str) -> None:
+        """Times of one exchange, never what was said."""
+        now = time.monotonic()
+        if step == "pause":
+            self.since = {"pause": now - EARLY_S}
+        elif self.since and step not in self.since:
+            self.since[step] = now
+            log.info("scribe timing %s=%.2f s after the last word provider=%s", step, now - self.since["pause"], "sarvam" if self.own_words else "gemini")
+
+    async def clip(self, name: str) -> None:
+        """A few words the page keeps, heard at once."""
+        self.calm()
+        self.clock("clip")
+        self.playing = True
+        await self.send(type="clip", name=name)
+        self.word_at = 0.0
+
+    def calm(self) -> None:
+        if self.moment is not None:
+            self.moment.cancel()
+            self.moment = None
+
+    def soon(self) -> None:
+        """If nothing is heard for a while: "One moment please"."""
+        async def later():
+            await asyncio.sleep(MOMENT_S)
+            if self.proven.is_set() and not (self.replying or self.over.is_set() or self.playing or self.only_called()):
+                self.moment = None
+                await self.clip("moment")
+        self.calm()
+        self.moment = self.spawn(later())
+
+    async def lost(self, why: str) -> None:
+        """Scribe was called and has nothing to say: tell the doctor once, then listen again. Afterwards, end quietly."""
+        self.calm()
+        if self.only_called():  # nothing was asked yet: greet() answers
+            return self.rest(MORE_S)
+        if self.proven.is_set() and not (self.sorry > 1 or self.answers or self.acted or self.review):
+            self.sorry += 1
+            log.info("scribe did not understand: %s", why)
+            await self.clip("again" if self.sorry == 1 else "help")
+            self.rest(MORE_S)
+        else:
+            log.info("scribe ended without a word: %s called=%s", why, self.proven.is_set())
+            await self.end()
+
+    # ---- pauses ---------------------------------------------------------------------------------
+
+    async def hear(self, pcm: bytes) -> None:
+        """Every tenth of a second of sound, in order."""
+        ear = self.ear
+        if ear is None:
+            if self.own_words and any(pcm) and not self.sound.full():
+                self.sound.put_nowait("speech")
+            return
+        if self.playing:
+            return
+        if not self.more.is_set() and (ear.spoken > NAME_S or self.asked() or (ear.quiet > 3.5 and ear.spoken)):  # the last: neither recogniser nor device can tell
+            self.more.set()
+        if ear.feed(pcm):
+            if not self.sound.full():
+                self.sound.put_nowait("speech")
+            self.stir()
+            self.calm()
+            if self.asked_model:
+                self.asked_model = False
+                await self.send(type="hearing")
+        elif not self.asked_model and ear.spoken >= turns.LEAST and (ear.quiet >= EARLY_S or (self.word_at and time.monotonic() - self.word_at > NOISE_S)):
+            await self.paused()
+
+    async def paused(self) -> None:
+        self.asked_model = True
+        self.clock("pause")
+        self.spawn(self.greet())
+        self.spawn(self.at_once())
+        self.pause_at = self.ear.starts if self.ear else 0
+        if self.live and not self.own_words:
+            self.live.settle()
+        if not self.sound.full():
+            self.sound.put_nowait(b"")
+        self.soon()
+        await self.send(type="thinking")
+
+    async def at_once(self) -> None:
+        """Exactly "start", "next patient" or "we are done" needs no model."""
+        if self.answers or self.review or not await self.still(PLAIN_S):
+            return
+        for _ in range(40):  # the words come a little after the sound, sometimes more than a second
+            action = commands.plain(self.words())
+            if self.acted or self.used or self.over.is_set() or self.ear.starts != self.pause_at:
+                return
+            if action and time.monotonic() - self.word_at > 0.25 and (action == "finish") == self.desk.recording:
+                return await self.by_rules()
+            await asyncio.sleep(0.06)
+
+    def asked(self) -> str:
+        """What was said besides "Hey Scribe" since Scribe last spoke, as far as it is recognised."""
+        words = self.words()[self.mark :]
+        # The recogniser is believed before the model: a model that guesses "start" also writes that it heard it.
+        return commands.after_call(words) if words.strip() else commands.after_call(self.model_heard)
+
+    def only_called(self) -> bool:
+        said = self.words()[self.mark :].strip() or self.model_heard
+        return not (self.answers or (self.ear and self.ear.spoken > NAME_S)) and commands.called(said) is not None and not self.asked()
+
+    async def greet(self, alone: bool = False) -> None:
+        """"Hey Scribe" and nothing more: "Yes, doctor?". The model never hears it: given only the name, it guesses, and once in two
+        times it started a visit. `alone`: the page heard no more sound after the name."""
+        if self.greeted or self.answers or self.review:
+            return
+        mark, quiet = self.ear.starts if self.ear else 0, 0.0 if alone else SPEAK_S
+        for _ in range(36 if alone else 16):  # the words can take seconds on a slow line
+            if self.replying or self.playing or self.acted or self.over.is_set() or self.asked() or (self.ear and self.ear.starts > max(1, mark)):
+                return
+            if not alone and not await self.still(quiet):
+                return
+            settled = time.monotonic() - self.word_at > 0.6
+            if (alone and self.proven.is_set()) or (settled and self.only_called()):
+                break
+            quiet += 0.15
+            await asyncio.sleep(0.15)
+        else:
+            if not self.proven.is_set() or self.asked() or self.greeted or self.playing:
+                return
+        if self.greeted:
+            return
+        self.greeted = True
+        if not self.proven.is_set():
+            self.proven.set()
+            await self.send(type="proven")
+        self.forget_the_name()
+        await self.clip("yes")
+
+    def forget_the_name(self) -> None:
+        """What comes now is a new sentence, and the sound of the name is not passed on."""
+        self.mark, self.model_heard = len(self.words()), ""
+        self.tape.clear()
+        while not self.sound.empty():
+            self.sound.get_nowait()
+
+    async def still(self, seconds: float) -> bool:
+        """Waits until it has been quiet for this long. False: the doctor goes on speaking."""
+        ear = self.ear
+        if ear is None or not ear.starts:
+            return True
+        if self.asked_model is False or ear.starts != self.pause_at:  # it is about words before the last ones
+            return False
+        mark, until = ear.starts, time.monotonic() + seconds + 1.5
+        while ear.quiet < seconds and time.monotonic() < until:
+            await asyncio.sleep(0.03)
+            if ear.starts != mark or self.over.is_set():
+                return False
+        return ear.starts == mark
+
     # ---- the words ------------------------------------------------------------------------------
 
     async def on_words(self, turn: int, text: str, done: bool) -> None:
         if self.over.is_set() or not text.strip():
             return
+        if self.turns.get(turn) != text:
+            self.word_at = time.monotonic()
         self.turns[turn] = text
         self.note()
+        if self.asked():
+            self.more.set()
         if not self.proven.is_set() and commands.called(self.words()) is not None:
             self.proven.set()
             await self.send(type="proven")
-        self.stir()
+        if not (self.sorry and not self.words()[self.mark :].strip()):
+            self.stir()
         q = commands.quick(self.words(), self.proven.is_set()) if not self.review else {"action": "none", "patient": {}}
         await self.send(type="heard", text=self.words()[self.mark :].strip(), action=q["action"], patient=q["patient"])
         if q["action"] == "private" and self.desk.recording and not self.acted:
             self.acted = True
+            await self.clip("private")
             await self.on_page({"action": "private"})
             await self.end()
         elif done:
@@ -118,7 +314,13 @@ class Talk:
     async def nudge(self, said: str) -> None:
         """The rules understood, the model stays silent: do it without the model."""
         await asyncio.sleep(SLOW_S)
-        if not (self.acted or self.used or self.spoken or self.replying or self.review) and said == self.words():
+        if self.waiting_for_more or (self.greeted and not self.asked()) or (self.ear and self.ear.starts and self.ear.quiet < SLOW_S - 0.5):  # still speaking: the next words bring another
+            return
+        def silent() -> bool:
+            return not (self.acted or self.used or self.spoken or self.replying or self.review or self.over.is_set()) and said == self.words()
+        if silent() and commands.quick(said, self.proven.is_set())["action"] == "none" and self.proven.is_set():
+            await asyncio.sleep(WAIT_S)  # nothing the rules could do: "One moment" was said, and the answer may still come
+        if silent():
             await self.by_rules()
 
     async def by_rules(self) -> None:
@@ -128,19 +330,31 @@ class Talk:
         if q["action"] == "none":
             if not self.proven.is_set():
                 return await self.end()
+            if self.only_called():
+                if not self.greeted:
+                    self.greeted = True
+                    await self.clip("yes")
+                return
             await self.aloud(BUSY)
             return await self.end()
-        self.acted = True
+        self.acted = self.ruling = True
         name = {"start": "start_visit", "next": "next_patient", "finish": "finish_visit", "private": "go_private"}[q["action"]]
+        log.info("scribe by rules action=%s", name)
         result = await asyncio.to_thread(assistant.request, self.desk, name, q["patient"])
+        soon = "screen" in result and name in SAID_FIRST
+        if soon:
+            await self.clip(assistant.SILENT[name])
         if "screen" in result:
             result = await self.on_page(result["screen"])
         if not result.get("done", True) and result.get("why"):
             await self.aloud(result["why"])
+        elif result.get("done", True) and not soon:
+            await self.clip(assistant.SILENT[name])
         await self.end()
 
     async def aloud(self, text: str) -> None:
         """Read by the computer's own voice."""
+        self.calm()
         await self.send(type="read", text=text)
 
     # ---- the page -------------------------------------------------------------------------------
@@ -161,11 +375,36 @@ class Talk:
         kind = message.get("type")
         if kind == "did" and (f := self.waiting.pop(message.get("id"), None)) and not f.done():
             f.set_result(message)
-        elif kind == "played" and self.spoken:
-            self.rest(ANSWER_S if message.get("asking") else 0.2)
-        elif kind == "quiet" and self.live and not self.sound.full():
+        elif kind == "played":
+            self.playing = False
+            self.asked_model = False
+            if self.ear:
+                self.ear.reset()
+            if self.over.is_set() or self.busy or self.waiting_for_more or self.replying:
+                return
+            if message.get("clip"):
+                if message["clip"] == "yes":
+                    self.mark, self.model_heard = len(self.words()), ""
+                    self.more.set()
+                if message["clip"] != "moment":
+                    self.rest(MORE_S)
+            elif self.spoken:
+                # During a visit only its own question keeps it listening: the patient's next words are not for Scribe.
+                self.rest(ANSWER_S if message.get("asking") else 0.2 if self.desk.recording else MORE_S)
+        elif kind == "sure":  # two listeners on the device agree that it was "Hey Scribe"
+            self.proven.set()
+        elif kind == "alone":
+            self.spawn(self.greet(alone=True))
+        elif kind == "quiet" and self.ear is None and self.live and not self.sound.full():
             self.live.settle()
             self.sound.put_nowait(b"")
+        elif kind == "begin" and not self.begun.is_set():
+            self.voice, self.language = str(message.get("voice") or "")[:10], re.sub(r"[^A-Za-z ]", "", str(message.get("language") or ""))[:20]
+            self.desk.visit, self.desk.recording = str(message.get("visit") or "")[:40], message.get("recording") is True
+            if message.get("sure") is True:
+                self.proven.set()
+                self.more.set()
+            self.begun.set()
 
     async def from_page(self, live: LiveText) -> None:
         total = 0
@@ -173,13 +412,16 @@ class Talk:
             m = await self.ws.receive()
             if m["type"] == "websocket.disconnect":
                 raise Ended
-            if pcm := m.get("bytes"):
+            if (pcm := m.get("bytes")) and self.begun.is_set():
                 total += len(pcm)
                 if len(pcm) > SAMPLE_RATE * 4 or total > SAMPLE_RATE * 2 * (LONGEST_S + 10):
                     raise Ended
-                live.feed(pcm)
+                if not self.own_words:
+                    live.feed(pcm)
+                self.tape.append(pcm)
                 if not self.sound.full():
                     self.sound.put_nowait(pcm)
+                await self.hear(pcm)
             elif m.get("text"):
                 try:
                     body = json.loads(m["text"])
@@ -191,34 +433,66 @@ class Talk:
     # ---- the voice model ------------------------------------------------------------------------
 
     async def converse(self) -> None:
-        manner = {"less": " Speak only to ask a question or report a problem.", "off": ""}.get(self.voice, "")
-        tongue = f" Speak {self.language} unless the doctor clearly uses another language." if self.language else ""
-        system = assistant.SYSTEM + manner + tongue + await asyncio.to_thread(assistant.situation, self.desk)
-        try:
-            async with agent.connect(system, assistant.TOOLS) as link:
-                self.spawn(self.pour(link))
-                if self.review and not await self.open_review(link):
+        """Sarvam first, then Gemini. The second gets what was already heard, so nothing has to be said twice."""
+        for n, name in enumerate(agent.order()):
+            self.own_words = name == "sarvam"
+            try:
+                hints = await asyncio.to_thread(assistant.hints, self.desk) if self.own_words else []
+                async with agent.connect(assistant.SYSTEM, assistant.TOOLS, name, hints) as link:
+                    link.allowed = lambda: assistant.allowed(self.desk)
+                    await self.begun.wait()
+                    manner = {"less": " Speak only to ask a question or report a problem."}.get(self.voice, "")
+                    tongue = f" Speak {self.language} unless the doctor clearly uses another language." if self.language else ""
+                    await link.context(f"[APP]{manner}{tongue}{await asyncio.to_thread(assistant.situation, self.desk)}")
+                    if n:
+                        await self.hand_over(link)
+                    self.spawn(self.pour(link))
+                    if self.review and not self.answers and not await self.open_review(link):
+                        return
+                    return await self.follow(link)
+            except agent.AgentUnavailable as exc:
+                log.warning("voice provider failed provider=%s %s", name, exc)
+                agent.rest(name)
+                if self.over.is_set():
                     return
-                await self.follow(link)
-        except agent.AgentUnavailable as exc:
-            log.warning("conversation without a voice model: %s", exc)
-            if self.review:
-                await self.review_by_rules()
-            elif not self.acted and not self.spoken:
-                try:
-                    await asyncio.wait_for(self.settled.wait(), 6)
-                except TimeoutError:
-                    pass
-                await self.by_rules()
-            else:
-                await self.end()
+                if not self.begun.is_set():  # only made ready: the page connects again when it is needed
+                    return await self.end()
+        self.own_words = False
+        self.calm()
+        if self.review:
+            await self.review_by_rules()
+        elif not self.acted and not self.spoken:
+            try:
+                await asyncio.wait_for(self.settled.wait(), 6)
+            except TimeoutError:
+                pass
+            await self.by_rules()
+        else:
+            await self.end()
+
+    async def hand_over(self, link) -> None:
+        self.more.set()
+        self.replying = self.waiting_for_more = False
+        log.info("scribe goes on with the backup voice")
+        if self.asked():
+            await link.tell(f"[APP] The doctor said: “{self.words()[self.mark :].strip()}”. Do or answer that now.")
+        else:  # the words were lost with the first provider: it hears the sound again
+            for pcm in list(self.tape):
+                if self.live:
+                    self.live.feed(pcm)
+                if not self.sound.full():
+                    self.sound.put_nowait(pcm)
+            if self.asked_model and not self.sound.full():
+                self.sound.put_nowait(b"")
 
     async def pour(self, link) -> None:
         try:
+            if not link.reads_words:  # this model takes in the sound itself, so it must not get the name alone
+                await self.more.wait()
             while True:
                 pcm = await self.sound.get()
-                await (link.hear(pcm) if pcm else link.flush())
-        except agent.AgentUnavailable:
+                await (link.begin() if pcm == "speech" else link.hear(pcm) if pcm else link.flush())
+        except agent.BROKEN:
             pass
 
     async def written(self) -> str:
@@ -236,8 +510,25 @@ class Talk:
             await self.end()
             return False
         await self.send(type="changed")
+        self.used = True
         await link.tell(f"{message} (Speak {self.language or 'English'}.)")
         return True
+
+    async def once_rewritten(self, link) -> None:
+        """Two patients were separated and the page is written again: come back to it without being asked."""
+        self.busy = True
+        try:
+            if message := await self.written():
+                await self.send(type="changed")
+                while self.playing or self.replying:
+                    await asyncio.sleep(0.2)
+                self.used = self.review = True
+                self.stir()
+                await link.tell(message)
+        except agent.BROKEN:
+            await self.end()
+        finally:
+            self.busy = False
 
     async def review_by_rules(self) -> None:
         if await self.written():
@@ -246,20 +537,46 @@ class Talk:
 
     async def follow(self, link) -> None:
         said, called, room, held = "", False, None, []  # held: sound of a reply that used nothing from the app, until it is checked
+        stale = False  # the doctor went on speaking: what was prepared for the first half is not wanted
+        broken = False  # the model broke off: the end of that turn means nothing
         async for kind, value in link.events():
             if self.over.is_set():
                 return
+            if kind == "words":
+                await self.on_words(*value)
+                continue
+            if kind == "read":
+                await self.aloud(value)
+                continue
             if kind == "heard":
                 self.model_heard = f"{self.model_heard} {value}".strip()
                 self.note()
-            elif kind == "call":
+                if not self.proven.is_set() and commands.called(self.model_heard) is not None:
+                    self.proven.set()
+                    await self.send(type="proven")
+                continue
+            if kind in ("call", "audio", "said") and not stale:
+                broken = False
+            if kind == "call":
+                self.clock("decided")
+                if stale or not await self.still(assistant.patience(value[1], value[2])) or not link.current(value[0]):
+                    stale = True
+                    link.drop()
+                    log.info("scribe waited: the doctor went on speaking")
+                    continue
                 called = True
+                link.accept()
                 await self.act(link, *value)
+            elif kind in ("audio", "said") and not self.replying and (stale or not await self.still(0 if self.review and not self.asked_model else SPEAK_S) or self.only_called() or not link.current()):
+                stale = True
+                link.drop()
             elif kind == "audio":
                 if not self.proven.is_set():
                     await self.prove()
                 self.stir()
-                self.replying = True
+                self.calm()
+                link.accept()
+                self.replying, self.waiting_for_more = True, False
                 if room is not None:  # the sentence is over: let its last sounds through, nothing more
                     if room <= 0:
                         continue
@@ -269,8 +586,9 @@ class Talk:
                     continue
                 await self.sound_out(value)
             elif kind == "said":
-                self.replying = True
-                if room is not None:
+                self.replying, self.waiting_for_more = True, False
+                value = re.sub(r"<[^>]*>|\{[^}]*\}|\[[a-z ]+\]", "", value)  # "<no speech>" is not something to say
+                if room is not None or not value:
                     continue
                 said += value
                 limit = LONGEST_REPLY + (len(self.desk.to_read[1].split()) if self.desk.to_read else 0)
@@ -288,8 +606,17 @@ class Talk:
                     await self.aloud("Choosing a medicine is for you to decide, doctor.")
                     return await self.end()
             elif kind == "interrupted":
-                await self.send(type="hush")
+                stale, broken = False, True
+                if self.replying:
+                    await self.send(type="hush")
+                    self.playing = False
+                said, room, held, self.replying = "", None, [], False
+            elif kind == "cancelled":
+                stale, broken = False, True
             elif kind == "turn":
+                if stale or broken:
+                    said, room, held, self.replying, stale, broken = "", None, [], False, False, False
+                    continue
                 if said.strip() and not self.used:
                     if await asyncio.to_thread(assistant.off_limits, said, self.desk.everything):
                         log.warning("held back a reply that was not about the app")
@@ -299,84 +626,163 @@ class Talk:
                     for piece in held:
                         await self.sound_out(piece)
                 held, room, self.replying = [], None, False
-                if said.strip() or not called:
+                if self.waiting_for_more:
+                    pass  # nothing to say yet
+                elif said.strip() or not called:
                     await self.sentence(said)
                     said = ""
                 else:
-                    self.rest(5)  # it may still speak about what it did; if not, that was all
+                    self.spawn(self.at_least())  # it may still speak about what it did
                 called = False
 
     async def sound_out(self, pcm: bytes) -> None:
-        self.spoken = True
+        self.clock("sound")
+        self.spoken = self.playing = True
         async with self.lock:
             if not self.over.is_set():
                 await self.ws.send_bytes(pcm)
 
     async def sentence(self, said: str) -> None:
         """Scribe has stopped speaking."""
+        if self.desk.to_read is not None and await asyncio.to_thread(assistant.spoke, self.desk) and not re.search(r"[?？]\s*$", said.strip()):
+            await self.clip("sign")  # it was read, but the question was left out
         asking = bool(re.search(r"[?？]\s*$", said.strip())) or bool(self.desk.asked) or self.desk.to_read is not None
         if self.desk.to_read is not None and not await asyncio.to_thread(assistant.spoke, self.desk):
             await self.send(type="hush")
             await self.aloud(assistant.read_exactly(self.desk) + " Sign it?")
         self.mark, self.model_heard, self.desk.heard, self.desk.actions = len(self.words()), "", "", 0
+        self.tape.clear()
         self.desk.said, self.used = "", self.review
         if said.strip():
-            await self.send(type="turn", asking=asking or self.desk.read >= 0)
+            self.answers += 1
+            self.acted = False
+            asking = asking or self.desk.read >= 0
+            await self.send(type="turn", asking=asking, listen=asking or not self.desk.recording)
         elif not self.spoken and not self.acted:
-            await self.end()  # it decided the words were not for it
+            await self.lost("the model said nothing")
+        elif self.acted and not self.spoken:
+            await self.clip("listening")
 
     async def prove(self) -> None:
         try:
             await asyncio.wait_for(self.proven.wait(), 2.5)
         except TimeoutError:
+            log.info("scribe ended: nobody said its name")
             await self.end()
             raise Ended from None
 
     async def act(self, link, call_id: str, name: str, args: dict) -> None:
         await self.prove()
+        if name not in ("wait_for_more", "stop_talking") and not self.review and not await self.really_asked():
+            log.info("scribe refused action=%s: nothing but its name was heard", name)
+            return await self.greet() if not self.greeted else self.rest(MORE_S)
+        if name == "wait_for_more":
+            self.calm()
+            self.waiting_for_more = True
+            log.info("scribe waits for the rest of the sentence")
+            self.spawn(self.or_ask(link, call_id))
+            return
+        self.waiting_for_more = False
         if self.acted and name in assistant.SILENT:
-            return await self.end()
+            return None if self.ruling else await self.end()  # the rules are doing it at this moment
+        if name == "stop_talking":
+            return await self.lost("not meant for it")
         if name not in ("look_up", "read_back"):
             self.acted = True
         if name in ("set_patient", "start_visit", "next_patient", "change_prescription", "answer_question", "sign"):
-            await asyncio.sleep(0.35)  # the last words may still be on their way to the recogniser
+            for _ in range(12):  # the last words may still be on their way to the recogniser
+                if self.settled.is_set():
+                    break
+                await asyncio.sleep(0.03)
         self.note()
         self.used = True
+        self.clock("action")
+        self.soon()
         result = await asyncio.to_thread(assistant.request, self.desk, name, args)
         log.info("scribe action=%s ok=%s", name, "screen" in result or result.get("done", True))  # never what was said
         if screen := result.pop("screen", None):
+            if name in SAID_FIRST:
+                await self.clip(assistant.SILENT[name])  # at once, and before the microphone belongs to the visit
             outcome = await self.on_page(screen)
             result = {**result, **outcome} if name != "sign" else result
         if result.get("changed"):
             await self.send(type="changed")
         if name in assistant.SILENT and result.get("done", True):
+            if name not in SAID_FIRST:
+                await self.clip(assistant.SILENT[name])
             return await self.end()
+        if result.pop("rewriting", False):
+            self.spawn(self.once_rewritten(link))
         if name == "open_patient" and result.get("done"):
             self.desk.asked, self.desk.read = "", -1
         await link.result(call_id, name, result)
 
+    async def at_least(self) -> None:
+        """Something was done and Scribe does not mention it: "All right"."""
+        self.rest(MORE_S + 2)
+        heard = self.answers
+        await asyncio.sleep(2.0)
+        if not (self.replying or self.playing or self.busy or self.over.is_set()) and heard == self.answers:
+            await self.clip("listening")
+
+    async def really_asked(self) -> bool:
+        """The model may only act on words that were heard besides "Hey Scribe". They can arrive a moment after its answer."""
+        for _ in range(40):
+            if self.asked() or self.answers:
+                return True
+            if self.over.is_set():
+                return False
+            await asyncio.sleep(0.05)
+        return False
+
+    async def or_ask(self, link, call_id: str) -> None:
+        """Nobody finished the sentence: ask for the rest."""
+        if await self.still(THINK_S) and self.waiting_for_more and not self.over.is_set():
+            only_name = not commands.after_call(self.words()[self.mark :] or self.model_heard)
+            if only_name:  # answered with "Yes, doctor?" already
+                self.waiting_for_more = False
+                return self.rest(MORE_S + 3)
+            self.rest(ANSWER_S)  # whatever happens now, it does not hang
+            self.used = True
+            self.waiting_for_more = False
+            try:
+                await link.result(call_id, "wait_for_more", {"done": False, "why": "The doctor has not gone on.", "next": "Ask in a few words for the part that is missing."})
+            except agent.AgentUnavailable:
+                await self.end()
+
     async def unproven(self) -> None:
+        await self.begun.wait()
         await asyncio.sleep(UNPROVEN_S)
         if not self.proven.is_set():
             await self.end()
 
 
+_spares: set[int] = set()
+
+
 async def scribe(ws: WebSocket) -> None:
+    """`spare`: the page connects before it is needed. No sound is accepted until it says `begin`."""
     tenant = await asyncio.to_thread(auth.read, ws.cookies.get(auth.COOKIE))
     if not tenant or not _same_origin(ws):
         await ws.close(code=4401)
         return
     q = ws.query_params
+    spare = q.get("spare") == "1"
     desk = Desk(tenant, visit=q.get("visit", "")[:40], recording=q.get("recording") == "1")
     try:
         auth.limit("command:" + tenant, 40, 60)
         if desk.visit:
             await asyncio.to_thread(_owned, tenant, desk.visit)
-    except visits.ApiError:
+    except (visits.ApiError, HTTPException):
         await ws.close(code=4429)
+        return
+    if spare and (agent.order()[0] == "sarvam" or len(_spares) >= get_settings().spare_connections):  # Sarvam connects quickly enough
+        await ws.close(code=4430)
         return
     await ws.accept()
     talk = Talk(ws, desk, sure=q.get("sure") == "1", review=q.get("review") == "1" and bool(desk.visit), voice=q.get("voice", ""), language=re.sub(r"[^A-Za-z ]", "", q.get("language", ""))[:20])
+    if not spare:
+        talk.begun.set()
 
     async def nothing() -> None:
         talk.settled.set()
@@ -384,6 +790,18 @@ async def scribe(ws: WebSocket) -> None:
     jobs = [asyncio.create_task(talk.from_page(live)), asyncio.create_task(talk.converse()), asyncio.create_task(talk.over.wait())]
     talk.spawn(talk.unproven())
     try:
+        if spare:
+            _spares.add(id(talk))
+            begun = asyncio.create_task(talk.begun.wait())
+            jobs.append(begun)
+            await asyncio.wait(jobs, timeout=SPARE_S, return_when=asyncio.FIRST_COMPLETED)
+            jobs.remove(begun)
+            begun.cancel()
+            _spares.discard(id(talk))
+            if not talk.begun.is_set():
+                return
+            if desk.visit:
+                await asyncio.to_thread(_owned, tenant, desk.visit)
         async with asyncio.timeout(LONGEST_S):
             while True:
                 done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -393,9 +811,10 @@ async def scribe(ws: WebSocket) -> None:
                         return
                 if jobs[1] in done:  # the model is finished; the page may still be reading or waiting for an answer
                     jobs.pop(1)
-    except (Ended, WebSocketDisconnect, TimeoutError, RuntimeError):
+    except (Ended, WebSocketDisconnect, TimeoutError, RuntimeError, visits.ApiError):
         pass
     finally:
+        _spares.discard(id(talk))
         for job in [*jobs, *talk.tasks]:
             job.cancel()
         live.close()

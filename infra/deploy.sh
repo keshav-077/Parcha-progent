@@ -24,16 +24,22 @@ finally:
 P
 fi
 version="$(git rev-parse --short HEAD)-$(date +%H%M%S)"
-docker build --platform linux/amd64 --provenance=false -t "$registry/parcha:$version" .
+if [ -n "${BASE:-}" ]; then  # on top of the image that is live: much less to download and upload
+  docker build --platform linux/amd64 --provenance=false -f infra/Dockerfile.update --build-arg BASE="$BASE" -t "$registry/parcha:$version" .
+else
+  docker build --platform linux/amd64 --provenance=false -t "$registry/parcha:$version" .
+fi
 # A login file of its own, removed afterwards: the Windows password store cannot hold a token this long.
 login=$(mktemp -d); trap 'rm -rf "$login"' EXIT
 (umask 077; printf '{"auths":{"%s":{"auth":"%s"}}}' "$registry" "$(printf 'AWS:%s' "$(aws ecr get-login-password)" | base64 | tr -d '\r\n')" >"$login/config.json")
 docker --config "$(cygpath -m "$login" 2>/dev/null || echo "$login")" push -q "$registry/parcha:$version"
 digest=$(aws ecr describe-images --repository-name parcha --image-ids imageTag="$version" --query 'imageDetails[0].imageDigest' --output text)
 
-google=$(aws secretsmanager get-secret-value --secret-id parcha/ai-keys --query SecretString --output text | grep -q GOOGLE_CLIENT_SECRET && echo yes || echo no)
+names=$(aws secretsmanager get-secret-value --secret-id parcha/ai-keys --query SecretString --output text | grep -o '"[A-Z_]*"' || true)  # only the names
+sarvam=$(grep -q SARVAM_API_KEY <<<"$names" && echo yes || echo no)
+google=$(grep -q GOOGLE_CLIENT_SECRET <<<"$names" && echo yes || echo no)
 aws cloudformation deploy --stack-name parcha --template-file infra/aws.yaml --capabilities CAPABILITY_IAM --tags Project=parcha --no-fail-on-empty-changeset --parameter-overrides \
-  Google="$google" Image="$registry/parcha@$digest" \
+  Sarvam="$sarvam" Google="$google" Image="$registry/parcha@$digest" \
   AiKeysArn="$(aws secretsmanager describe-secret --secret-id parcha/ai-keys --query ARN --output text)" \
   CloudFrontPrefixList="$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing --query 'PrefixLists[0].PrefixListId' --output text)"
 aws cloudformation describe-stacks --stack-name parcha --query 'Stacks[0].Outputs[?OutputKey==`Link`].OutputValue' --output text

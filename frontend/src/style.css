@@ -47,6 +47,12 @@ kbd { padding:0 5px; border:1px solid currentColor; border-radius:4px; font:500 
 main { min-width:0; padding:26px clamp(16px,2.600vw,40px) 0; }
 
 /* ---- "Hey Scribe", top right on every screen ---- */
+/* the light: seen from anywhere in the room, like the ring of a speaker */
+.glow { position:fixed; z-index:50; top:0; left:0; right:0; height:7px; opacity:0; pointer-events:none; transform-origin:center; background:linear-gradient(90deg,transparent,#2443b8 18%,#35c4e8 50%,#2443b8 82%,transparent); transition:opacity .2s; }
+.glow.hearing,.glow.thinking,.glow.speaking { opacity:1; box-shadow:0 0 26px 4px #35c4e899; } .glow.speaking { background:linear-gradient(90deg,transparent,#17693f 18%,#4fd89a 50%,#17693f 82%,transparent); box-shadow:0 0 26px 4px #4fd89a99; }
+@media (prefers-reduced-motion:no-preference) { .glow.hearing { animation:glow-in .25s ease-out; } .glow.thinking { background-size:200% 100%; animation:glow-think 1.100s linear infinite; } .glow.speaking { animation:glow-speak .7s ease-in-out infinite alternate; } }
+@keyframes glow-in { from { transform:scaleX(.1); } } @keyframes glow-think { from { background-position:200% 0; } to { background-position:0 0; } } @keyframes glow-speak { from { opacity:.55; } to { opacity:1; } }
+@media print { .glow { display:none; } }
 .scribe { position:relative; z-index:4; display:flex; flex-direction:column; align-items:flex-end; gap:8px; margin:-10px 0 12px; } .scribe .call { display:flex; align-items:center; gap:2px; } .scribe .call > button:first-child { gap:11px; min-height:50px; padding:5px 18px 5px 6px; border-radius:26px; text-align:left; } .scribe button:disabled { opacity:1; }
 .scribe .call b,.scribe .call small { display:block; line-height:1.25; } .scribe .call b { font-weight:650; } .scribe .call small { font-weight:400; font-size:12.500px; }
 .heard { position:absolute; top:calc(100% + 6px); right:0; width:min(440px,100%); padding:14px 18px; background:var(--paper); border-radius:12px; box-shadow:0 14px 34px -16px #1b2a5c80; } .heard p + p,.heard dl,.heard label { margin-top:8px; } .heard .said { font-size:20px; line-height:1.4; color:var(--ink); font-weight:550; min-height:28px; } .heard .bad { color:var(--red); } .heard .does { font-weight:650; color:var(--green); }

@@ -2,6 +2,8 @@
 
   python benchmarks/make_tour.py talk          the made-up consultation, two voices
   python benchmarks/make_tour.py voice [ids]   Scribe's explanations, in Scribe's own voice, each checked word by word
+  python benchmarks/make_tour.py short [ids]   the words Scribe says at once, kept in the browser
+  python benchmarks/make_tour.py sarvam [voice] the same words in the voice of Sarvam
   python benchmarks/make_tour.py visit URL     runs the consultation through a running copy of the app and saves what it wrote
 """
 import asyncio
@@ -86,12 +88,16 @@ async def read(text: str, voice: str) -> tuple[np.ndarray, str]:
         await asyncio.wait_for(ws.recv(), 8)
         await ws.send(json.dumps({"realtimeInput": {"text": "Script: " + text}}))
         sound, said = b"", ""
-        async for raw in ws:
+        over = False
+        while not (over and said.strip()):  # for short lines the transcript arrives after the sound is complete
+            try:
+                raw = await asyncio.wait_for(ws.recv(), 3 if over else 60)
+            except TimeoutError:
+                break
             c = json.loads(raw).get("serverContent") or {}
             said += (c.get("outputTranscription") or {}).get("text", "")
             sound += b"".join(base64.b64decode(p["inlineData"]["data"]) for p in (c.get("modelTurn") or {}).get("parts", []) if "inlineData" in p)
-            if c.get("turnComplete"):
-                break
+            over = over or bool(c.get("turnComplete"))
     return np.frombuffer(sound, "<i2"), said
 
 
@@ -99,8 +105,8 @@ def words(t: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", t.lower())
 
 
-async def voice(only: list[str]) -> None:
-    script = json.loads(WORDS.read_text(encoding="utf-8"))
+async def voice(only: list[str], book: Path = WORDS, out: Path = OUT) -> None:
+    script = json.loads(book.read_text(encoding="utf-8"))
     gate = asyncio.Semaphore(3)
 
     async def one(name, line):
@@ -115,14 +121,28 @@ async def voice(only: list[str]) -> None:
                 a, b = words(line["text"]), words(said)
                 same = difflib.SequenceMatcher(None, a, b).ratio()
                 diff = [(" ".join(a[i:j]), " ".join(b[k:m])) for op, i, j, k, m in difflib.SequenceMatcher(None, a, b).get_opcodes() if op != "equal"]
-                if len(x) and same > 0.9:
-                    line["s"] = save(name, x, 24000)
+                cut = "".join(a).startswith("".join(b)) and len("".join(b)) > 0.5 * len("".join(a)) and len(x) / 24000 > 0.05 * len(line["text"])  # the transcript stops early, the sound does not
+                if len(x) and (same > 0.9 or cut):
+                    out.mkdir(parents=True, exist_ok=True)
+                    line["s"] = save(name, x, 24000, out / f"{name}.mp3")
                     return print("OK  ", name, line["s"], "s", diff or "")
                 print("AGAIN", name, round(same, 2), said[:120])
             print("FAIL", name)
 
-    await asyncio.gather(*(one(n, l) for n, l in script.items() if (only and n in only) or (not only and not (OUT / f"{n}.mp3").exists())))
-    WORDS.write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    await asyncio.gather(*(one(n, l) for n, l in script.items() if (only and n in only) or (not only and not (out / f"{n}.mp3").exists())))
+    book.write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+async def sarvam_words(voice: str) -> None:
+    """The short answers in the voice Scribe speaks with through Sarvam."""
+    from app.providers import sarvam
+    book = WORDS.with_name("voice-words.json")
+    script = json.loads(book.read_text(encoding="utf-8"))
+    for name, line in script.items():
+        sound = b"".join([p async for p in sarvam.speech(line["text"], voice)])
+        line["s"] = save(name, np.frombuffer(sound, "<i2"), 24000, OUT.with_name("voice") / f"{name}.mp3")
+        print(name, line["s"], "s")
+    book.write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def talk() -> None:
@@ -185,4 +205,6 @@ def visit(base: str) -> None:
 
 if __name__ == "__main__":
     what, *rest = sys.argv[1:]
-    {"talk": talk, "voice": lambda: asyncio.run(voice(rest)), "visit": lambda: visit(rest[0])}[what]()
+    {"talk": talk, "voice": lambda: asyncio.run(voice(rest)),
+     "sarvam": lambda: asyncio.run(sarvam_words(rest[0] if rest else "")),
+     "short": lambda: asyncio.run(voice(rest, WORDS.with_name("voice-words.json"), OUT.with_name("voice"))), "visit": lambda: visit(rest[0])}[what]()

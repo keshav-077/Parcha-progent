@@ -1,7 +1,11 @@
 // Scribe's ears and voice. The wake word is recognised on this device. Only after it does sound go out, for that one exchange.
 import type { Command, Spoken } from "./api";
+import { yes } from "./chime";
+import lines from "./voice-words.json";
+
+export type Clip = keyof typeof lines;
 export type EarState = "off" | "loading" | "ready" | "hearing" | "thinking" | "speaking";
-export interface Do { action: "start" | "next" | "finish" | "private" | "forget" | "open" | "print" | "voice"; patient?: Spoken; visit?: string; mode?: string; language?: string }
+export interface Do { action: "start" | "next" | "finish" | "private" | "forget" | "open" | "print" | "voice" | "home" | "copy" | "whatsapp" | "register" | "tour"; patient?: Spoken; visit?: string; mode?: string; language?: string }
 export interface Desk { visit: string; recording: boolean; voice: string; language: string }
 interface Events {
   state(s: EarState): void;
@@ -30,6 +34,7 @@ interface Events {
 const FRAME = 1600; // a tenth of a second
 const IDLE_MS = 10 * 60 * 1000;
 const MIC = "microphone";
+const RECENT_MS = 4 * 60 * 1000; // a connection is kept ready this long after Scribe was last used
 const SILENCE = new ArrayBuffer(FRAME * 2);
 
 /** Raw sound: noise suppression silences quiet voices and cuts off the first sound of a word. */
@@ -59,19 +64,38 @@ class Voice {
   private at = 0;
   private playing = new Set<AudioBufferSourceNode>();
   private reading: Promise<void> = Promise.resolve();
+  private clips = new Map<Clip, AudioBuffer>();
+
+  /** The short answers are kept here, so they are heard at once and without internet. */
+  async prepare(): Promise<void> {
+    this.context ??= new AudioContext();
+    await Promise.all((Object.keys(lines) as Clip[]).map(async (name) => {
+      if (this.clips.has(name)) return;
+      try { this.clips.set(name, await this.context!.decodeAudioData(await (await fetch(`/voice/${name}.mp3`)).arrayBuffer())); } catch { /* the computer's own voice says it */ }
+    }));
+  }
+  clip(name: Clip): void {
+    const sound = this.clips.get(name);
+    if (!sound || !this.context) return this.read(lines[name].text);
+    this.start(sound);
+  }
+  private start(buffer: AudioBuffer): void {
+    const context = this.context!, node = context.createBufferSource();
+    void context.resume();
+    node.buffer = buffer;
+    node.connect(context.destination);
+    this.at = Math.max(this.at, context.currentTime + 0.05);
+    node.start(this.at);
+    this.at += buffer.duration;
+    this.playing.add(node);
+    node.onended = () => this.playing.delete(node);
+  }
 
   play(pcm: ArrayBuffer): void {
     this.context ??= new AudioContext();
     const x = new Int16Array(pcm), buffer = this.context.createBuffer(1, x.length, 24000), out = buffer.getChannelData(0);
     for (let i = 0; i < x.length; i++) out[i] = x[i] / 32768;
-    const node = this.context.createBufferSource();
-    node.buffer = buffer;
-    node.connect(this.context.destination);
-    this.at = Math.max(this.at, this.context.currentTime + 0.05);
-    node.start(this.at);
-    this.at += buffer.duration;
-    this.playing.add(node);
-    node.onended = () => this.playing.delete(node);
+    this.start(buffer);
   }
   read(text: string): void {
     if (!("speechSynthesis" in window)) return;
@@ -87,7 +111,7 @@ class Voice {
   async finished(): Promise<void> {
     await this.reading;
     const left = this.context ? this.at - this.context.currentTime : 0;
-    if (left > 0) await new Promise((r) => window.setTimeout(r, left * 1000 + 250)); // and the echo in the room
+    if (left > 0) await new Promise((r) => window.setTimeout(r, left * 1000 + 150)); // and the echo in the room
   }
   stop(): void {
     this.playing.forEach((n) => { try { n.stop(); } catch { /* already over */ } });
@@ -118,6 +142,12 @@ export class Ears {
   private heardAt = 0;
   private turn = 0;
   private guarded = false;
+  private toned = false; // the doctor has heard that Scribe heard
+  private past = 0; // tenths of a second since the wake word, and how many of them held sound
+  private more = 0;
+  private agree = 0; // tenths of a second in which a second listener may agree
+  private spare: WebSocket | null = null; // connected before it is needed; no sound goes through it until "Hey Scribe"
+  private used = 0;
   state: EarState = "off";
   recording = false;
 
@@ -148,6 +178,9 @@ export class Ears {
       this.worker ??= this.engine();
       this.worker.postMessage(this.guarded ? "private" : "open");
       if (this.engineReady) this.set("ready");
+      void this.voice.prepare();
+      this.used = Date.now();
+      this.keepReady();
     } catch (e) {
       if (turn !== this.turn) return;
       this.off();
@@ -160,6 +193,7 @@ export class Ears {
     const settle = (note?: string) => { this.engineReady = true; if (this.state === "loading" && this.stream) this.set("ready"); if (note) this.events.note(note); };
     w.onmessage = (e) => {
       if (typeof e.data === "number") this.wake(e.data);
+      else if (e.data === "sure") { this.tone(); this.tell("sure"); }
       else if (e.data === "continue") { if (this.guarded) this.events.resume(); }
       else if (e.data !== "pong") settle(e.data === "failed" ? "This browser cannot hear “Hey Scribe” by itself. Tap the badge, then speak." : undefined);
     };
@@ -170,6 +204,7 @@ export class Ears {
   /** Synchronous: the microphone is released when this returns. */
   off(): void {
     this.turn++;
+    this.letGo();
     if (this.node) { this.node.port.onmessage = null; this.node.port.postMessage("close"); this.node.disconnect(); }
     this.stream?.getTracks().forEach((t) => t.stop());
     void this.context?.close().catch(() => undefined);
@@ -186,7 +221,7 @@ export class Ears {
   guard(on: boolean): void {
     if (this.guarded === on) return;
     this.guarded = on;
-    if (on) { this.hangUp(); this.voice.stop(); this.kept = []; this.recent = []; if (this.talking) this.set("ready"); }
+    if (on) { this.letGo(); this.hangUp(); this.voice.stop(); this.kept = []; this.recent = []; if (this.talking) this.set("ready"); }
     this.worker?.postMessage(on ? "private" : "open");
   }
 
@@ -199,7 +234,38 @@ export class Ears {
     this.voice.stop();
     this.began = Math.min(this.recent.length, ago + 7);
     this.kept = this.recent.slice(-Math.max(10, this.began));
+    this.agree = 4;
+    this.past = sure ? 99 : 0;
+    this.more = 0;
     this.call({ sure: sure ? "1" : "0" });
+  }
+
+  private tell(type: string): void { // also before the connection stands
+    const s = this.socket, body = JSON.stringify({ type });
+    if (s?.readyState === WebSocket.OPEN) s.send(body);
+    else s?.addEventListener("open", () => s.send(body), { once: true });
+  }
+
+  /** "I heard you", from this computer, before anything has gone over the internet. */
+  private tone(): void {
+    if (this.toned || this.state === "ready" || this.state === "off") return;
+    this.toned = true;
+    yes();
+  }
+
+  /** Opens the next conversation's connection ahead of time. */
+  private keepReady(): void {
+    if (this.spare || this.guarded || !this.stream || Date.now() - this.used > RECENT_MS) return;
+    const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/assistant?spare=1`);
+    s.binaryType = "arraybuffer";
+    const born = Date.now();
+    s.onclose = () => { if (this.spare === s) { this.spare = null; if (Date.now() - born > 20000) this.keepReady(); } }; // refused at once: connect when needed, as before
+    this.spare = s;
+  }
+  private letGo(): void {
+    const s = this.spare;
+    this.spare = null;
+    if (s) { s.onclose = null; s.close(); }
   }
 
   /** The visit has ended: Scribe says what is missing and offers to sign. */
@@ -221,30 +287,35 @@ export class Ears {
     this.hangUp();
     this.lead = this.kept.length;
     this.pause = this.spoken = this.quiet = this.sent = 0;
-    this.worker?.postMessage("reset");
+    if (how.review || how.sure === "1") { this.agree = 0; this.worker?.postMessage("reset"); }
+    this.toned = false;
+    this.used = Date.now();
     const d = this.events.desk();
     this.set(how.review ? "thinking" : "hearing");
     const q = new URLSearchParams({ ...how, visit: visit ?? d.visit, recording: d.recording ? "1" : "0", voice: d.voice, language: d.language });
-    const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/assistant?${q}`);
+    const made = !how.review && this.spare?.readyState === WebSocket.OPEN ? this.spare : null;
+    if (made) this.spare = null;
+    const s = made ?? new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/assistant?${q}`);
     s.binaryType = "arraybuffer";
     this.socket = s;
-    if (how.sure === "1" && !how.review) this.events.proven();
-    s.onopen = () => {
-      if (this.state === "thinking" && !how.review) { this.set("hearing"); this.pour(); this.set("thinking"); s.send(JSON.stringify({ type: "quiet" })); } // it was all said while connecting
-      else this.pour();
-    };
+    if (how.sure === "1" && !how.review) { this.tone(); this.events.proven(); }
+    if (made) made.send(JSON.stringify({ type: "begin", visit: visit ?? d.visit, recording: d.recording, voice: d.voice, language: d.language, sure: how.sure === "1" }));
+    s.onopen = () => this.pour();
+    if (made) this.pour();
     s.onmessage = (e) => void this.told(s, e.data);
     s.onclose = () => { if (this.socket === s) this.over(); };
   }
 
   private async told(s: WebSocket, data: string | ArrayBuffer): Promise<void> {
     if (this.socket !== s) return;
-    const mute = this.events.desk().voice === "off";
+    const manner = this.events.desk().voice, mute = manner === "off";
     if (typeof data !== "string") { if (!mute) { this.set("speaking"); this.voice.play(data); } return; }
     const m = JSON.parse(data);
     const reply = (body: object) => { if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify(body)); };
     if (m.type === "heard") this.events.words({ action: m.action, patient: m.patient, heard: m.text });
-    else if (m.type === "proven") this.events.proven();
+    else if (m.type === "proven") { this.tone(); this.events.proven(); }
+    else if ((m.type === "thinking" || m.type === "hearing") && this.state !== "speaking") this.set(m.type);
+    else if (m.type === "clip") await this.short(s, m.name, manner);
     else if (m.type === "said") this.events.said(m.text);
     else if (m.type === "hush") this.voice.stop();
     else if (m.type === "changed") this.events.changed();
@@ -254,7 +325,7 @@ export class Ears {
       await this.voice.finished();
       if (this.socket !== s) return;
       this.quiet = this.spoken = 0;
-      if (m.asking) this.set("hearing");
+      if (m.asking || m.listen) this.set("hearing");
       reply({ type: "played", asking: m.asking });
     } else if (m.type === "end") {
       this.socket = null;
@@ -265,16 +336,32 @@ export class Ears {
     }
   }
 
+  /** One of the kept answers. When the doctor wants Scribe to speak less, a tone does for those that only confirm. */
+  private async short(s: WebSocket, name: Clip, manner: string): Promise<void> {
+    if (manner === "off" || (manner === "less" && name !== "again")) { if (name !== "moment") yes(); }
+    else {
+      this.events.said(lines[name].text);
+      this.set("speaking");
+      this.voice.clip(name);
+      await this.voice.finished();
+    }
+    if (this.socket !== s) return;
+    this.quiet = this.spoken = 0;
+    this.set(name === "moment" ? "thinking" : "hearing");
+    if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ type: "played", clip: name }));
+  }
+
   private over(): void {
     this.hangUp();
     this.kept = [];
     if (this.stream && this.talking) this.set("ready");
+    this.used = Date.now();
+    this.keepReady();
     this.events.over();
   }
 
   private pour(): void {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
-    if (this.state === "thinking") return; // the doctor has stopped: only room noise now
     // Scribe must not hear itself, so silence is sent while it speaks.
     for (; this.sent < this.kept.length; this.sent++) this.socket.send(this.state === "speaking" ? SILENCE : this.kept[this.sent].buffer as ArrayBuffer);
   }
@@ -288,7 +375,7 @@ export class Ears {
     else if (!this.zeros) this.events.dead(false);
     this.recent.push(pcm);
     if (this.recent.length > 40) this.recent.shift();
-    if (this.state === "ready" || this.state === "speaking") this.worker?.postMessage(pcm.slice().buffer);
+    if (this.state === "ready" || this.state === "speaking" || this.agree > 0) { this.agree--; this.worker?.postMessage(pcm.slice().buffer); }
     if (this.state === "ready") {
       if (!this.recording && !this.guarded && Date.now() - this.heardAt > IDLE_MS) { this.off(); this.events.note("Ten quiet minutes, so the microphone was turned off."); }
       return;
@@ -297,11 +384,14 @@ export class Ears {
     this.kept.push(pcm);
     this.pour();
     if (this.state === "speaking") return;
-    if (loud) { this.spoken++; this.quiet = 0; if (this.state === "thinking" && this.spoken > 2) { this.sent = Math.max(this.sent, this.kept.length - 6); this.set("hearing"); } } else this.quiet++;
+    if (loud) { this.spoken++; this.quiet = 0; } else this.quiet++;
     if (this.quiet === 5) this.pause = this.kept.length;
-    if (this.state === "hearing" && this.spoken >= 3 && this.quiet === 9) {
+    if (this.past < 7) { // was anything said after "Hey Scribe"? If not, it is answered without asking the model
+      if (loud) this.more++;
+      if (++this.past === 7 && this.more < 2) this.tell("alone");
+    }
+    if (this.spoken >= 3 && this.quiet === 9) { // the server judges pauses by itself; this is for when it cannot
       this.spoken = 0;
-      this.set("thinking");
       if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "quiet" }));
     }
   }
