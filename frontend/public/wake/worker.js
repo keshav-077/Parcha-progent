@@ -32,15 +32,26 @@ const drop = () => { ears.forEach((e) => e.stream.free()); ears = []; second = 0
 // or the name, heard by two listeners, then Scribe's own "Still private. Say continue", and then that word.
 const BREATH = 18, ANSWER = 80; // tenths of a second to finish the phrase, and to answer
 let left = 0, asked = false, certain = false, voice = 1, late = [], tape = [];
+// The answer must stand alone: a short word with quiet before and after it. Ordinary talk is full of sounds that resemble "continue".
+const ALONE = 16; // tenths of a second at most
+let wordFor = 0, quietFor = 0, alone = false, got = false;
+function answered(rms) {
+  if (rms > Math.max(0.0008, 0.15 * Math.max(...levels.slice(-30)))) { if (!wordFor) alone = quietFor >= 3; wordFor++; quietFor = 0; return false; }
+  if (++quietFor !== 5) return false;
+  const yes = got && alone && wordFor <= ALONE;
+  wordFor = 0; got = false;
+  drop();
+  return yes;
+}
 const prepare = () => { whole ??= self.make(self.CONTINUE); answer ??= self.make(self.ANSWER); };
 const quit = () => { late.forEach((e) => e.stream.free()); late = []; left = 0; asked = certain = false; };
 const listenFor = (engine) => { drop(); quit(); kws = engine; since = 99; };
 const found = (engine, ear) => { while (engine.isReady(ear.stream)) { engine.decode(ear.stream); if (engine.getResult(ear.stream).keyword) return true; } return false; };
 function goOn() { listenFor(open); postMessage("continue"); }
-function named(ear) { // the name was heard: does the rest of the phrase follow?
+function named() { // the name was heard: does the rest of the phrase follow?
   if (left) { certain = true; return; }
   left = BREATH;
-  voice = ear.gain;
+  voice = Math.min(40, 0.1 / Math.max(...levels.slice(-20), 1e-4)); // from the whole name: its first instant can be faint, and then the answer would be distorted
   for (const start of [22, 18, 14, 11]) {
     const e = { stream: whole.createStream(), gain: voice };
     e.stream.acceptWaveform(16000, new Float32Array(6400));
@@ -61,7 +72,7 @@ self.onmessage = (e) => {
     return listenFor(open);
   }
   if (e.data === "ask") { // "Say continue" has been said aloud: now the answer
-    if (kws && secret) { listenFor(answer); left = ANSWER; asked = true; }
+    if (kws && secret) { listenFor(answer); left = ANSWER; asked = true; wordFor = quietFor = 0; got = alone = false; }
     return;
   }
   if (!kws) return;
@@ -80,7 +91,7 @@ self.onmessage = (e) => {
   const heard = levels.filter((v) => v > 1e-5).sort((a, b) => a - b);
   const room = heard.length > 10 ? heard[Math.floor(heard.length * 0.2)] : 0;
   ears.forEach((ear) => feed(ear, x));
-  if (rms > Math.max(0.0008, 1.5 * room) && since >= EVERY && !second) {
+  if (rms > (asked ? 0.0008 : Math.max(0.0008, 1.5 * room)) && since >= (asked ? 2 : EVERY) && !second) {
     const ear = { stream: kws.createStream(), age: 0, gain: asked ? voice : Math.min(40, 0.1 / Math.max(...levels.slice(-15), 1e-4)) };
     ear.stream.acceptWaveform(16000, new Float32Array(6400));
     recent.forEach((r) => feed(ear, r));
@@ -93,8 +104,8 @@ self.onmessage = (e) => {
       kws.decode(ear.stream);
       if (!kws.getResult(ear.stream).keyword) continue;
       since = 0;
-      if (asked) return goOn();
-      if (secret) { named(ear); ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
+      if (asked) { got = true; ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
+      if (secret) { named(); ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
       if (second) { postMessage("sure"); return drop(); } // two listeners that began at different moments heard it
       postMessage(ear.age);
       second = 4;
@@ -104,5 +115,6 @@ self.onmessage = (e) => {
     }
   }
   if (second && !--second) drop();
+  if (asked && answered(rms)) goOn();
 };
 importScripts("/wake/keywords.js", "/wake/sherpa-onnx-kws.js", "/wake/sherpa-onnx-wasm-kws-main.js");

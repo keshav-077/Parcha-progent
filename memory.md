@@ -293,8 +293,10 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 
 - The user's live test showed: sign-in opened an old visit; a visit whose page was reloaded looked private; "continue" was only known in one breath; "Hey Scribe" got no answer in 2 of 4 calls during visits; patient talk after "Yes, doctor?" filled in patient details.
 - Private now needs a reason (button, clear request, or an unanswered "Go private?"), kept in `sessionStorage`. Anything else is "Not recording", where "Hey Scribe" works normally. A missed "Hey Scribe" no longer raises the privacy question; the page warns instead.
-- Leaving private mode is strict on purpose. A first version with only the name and then "continue" ended private mode by itself once in 40 s of ordinary Telugu talk. Now: the whole phrase in one breath, or the name heard by two listeners, then "Still private. Say continue", then the word. 11 of 12 spoken tries, 0 false exits in 2.4 minutes of talk in three languages.
+- Leaving private mode is strict on purpose. A first version with only the name and then "continue" ended private mode by itself once in 40 s of ordinary Telugu talk. Now: the whole phrase in one breath, or the name heard by two listeners, then "Still private. Say continue", then the word.
+- Two faults found after the first deployment. The volume for the answer came from the first instant of the name (2 of 5 heard with a gated microphone; now from the whole name, 20 of 20 in Chrome). And after "Say continue" almost any talk counted as the answer (11 of 13 windows of 8 s). Now the word must stand alone, at most 1.6 s with quiet around it, and "start" is not accepted there: 0 of 43 windows.
 - During a visit one call means one request. Sound is kept while Scribe listens and silenced only if it really was for Scribe (`end.mine`).
 - A second "Hey Scribe" while it listens is answered again. A timer belongs to one sentence (`sentence_no`): an old one once closed a conversation in the middle of an answer.
+- `importScripts` shares its names with the engine: a variable called `run` in worker.js breaks it.
 - Browser tests: "Target crashed" can be the test's own time limit killing the browser. `window.say` waits until the clip has been played.
 - Not done: telling the doctor's voice from others.
