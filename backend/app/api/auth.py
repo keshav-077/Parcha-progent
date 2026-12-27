@@ -17,7 +17,7 @@ _hits: dict[str, deque] = defaultdict(deque)
 
 
 def limit(key: str, count: int, seconds: float) -> None:
-    """In-memory: the app runs as one instance."""
+    """In memory, so each copy of the app counts for itself. A guard against floods, not an exact quota."""
     q, now = _hits[key], time.monotonic()
     while q and now - q[0] > seconds:
         q.popleft()

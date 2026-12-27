@@ -65,8 +65,17 @@ def _add_new_columns() -> None:
 
 def init_db() -> None:
     # Single-release demo schema. Later changes need a migration tool.
-    Base.metadata.create_all(get_engine())
-    _add_new_columns()
+    engine = get_engine()
+    if engine.dialect.name != "postgresql":
+        Base.metadata.create_all(engine)
+        return _add_new_columns()
+    with engine.connect() as gate:  # several copies start together: one prepares the tables, the others wait
+        gate.exec_driver_sql("SELECT pg_advisory_lock(7206141)")
+        try:
+            Base.metadata.create_all(engine)
+            _add_new_columns()
+        finally:
+            gate.exec_driver_sql("SELECT pg_advisory_unlock(7206141)")
 
 
 @contextmanager

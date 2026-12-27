@@ -403,7 +403,7 @@ async def scribe(ws: WebSocket) -> None:
             if not talk.over.is_set():
                 await ws.send_json({"type": "end"})
             await ws.close()
-        except RuntimeError:
+        except (RuntimeError, WebSocketDisconnect):  # the page has gone already
             pass
 
 

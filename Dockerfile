@@ -16,4 +16,4 @@ COPY --from=web /web/dist ./frontend/dist
 RUN useradd --system scribe && chown scribe /app
 USER scribe
 ENV APP_ENV=production
-CMD ["sh", "-c", "exec .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "exec .venv/bin/uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000} --timeout-graceful-shutdown 25 --proxy-headers --forwarded-allow-ips='*'"]

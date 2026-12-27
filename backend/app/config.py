@@ -1,5 +1,6 @@
 """Runtime configuration. Secrets come from the environment only."""
 from functools import lru_cache
+from urllib.parse import quote
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,6 +13,11 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_secret: str = ""
     database_url: str = "sqlite:///./parcha.db"
+    # On AWS the password comes from a secret store on its own, so the address is put together here.
+    db_host: str = ""
+    db_name: str = "parcha"
+    db_user: str = "parcha"
+    db_password: str = ""
     audio_retention_hours: int = 24
 
     gemini_api_key: str = ""
@@ -55,6 +61,8 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
+    if s.db_host:
+        s.database_url = f"postgresql://{quote(s.db_user, safe='')}:{quote(s.db_password, safe='')}@{s.db_host}/{s.db_name}?sslmode=require"
     if not s.app_secret and not s.is_production:
         s.app_secret = "development-only-secret-do-not-deploy-000000"
     return s

@@ -256,3 +256,10 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - Found while testing: the model answers general medical questions and sometimes rambles after its question (once with veterinary advice). So a reply that used nothing from the app is held back and checked before it is heard, and every reply ends at its first question mark or 30 words.
 - While a visit is recorded, the talk with Scribe is replaced by silence (`/aside`), and the older privacy guard is told to stand aside.
 - `commands.quick` (rules) still fills the slip live, makes "go private" instant, and runs start, next, finish and private when the voice model is down.
+
+## 13. AWS, 27 December 2026
+
+- Decided by the user: production-style hosting on AWS (their friend's account, Sydney only) instead of one small server or Railway.
+- `infra/aws.yaml`, `deploy.sh`, `destroy.sh`. Two Fargate copies, RDS, CloudFront. No NAT gateway (it would cost more than the app): app copies sit in public subnets but accept only the balancer.
+- Tested with two copies behind one balancer: crashing the copy that held a live recording lost 0 seconds.
+- Several copies start at once, so `init_db` takes a Postgres advisory lock. Flood limits are counted per copy.

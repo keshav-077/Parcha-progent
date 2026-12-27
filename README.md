@@ -63,4 +63,22 @@ Wake word: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), se
 
 ## Host it
 
-One container and a Postgres database. Set `APP_SECRET`, `DATABASE_URL`, `GEMINI_API_KEY` and `GROQ_API_KEY`, and run a single instance: the worker and the login limiter live in the same process.
+**Anywhere:** one container and a Postgres database. Set `APP_SECRET`, `DATABASE_URL`, `GEMINI_API_KEY` and `GROQ_API_KEY`. Serve it over https, or browsers refuse the microphone.
+
+**On AWS:** `infra/aws.yaml` describes the whole setup.
+
+```
+browser --https--> CloudFront --> load balancer --> app copy 1 | app copy 2   (ECS Fargate, two zones)
+                                                           \__ PostgreSQL (RDS, private, encrypted, backed up)
+Secrets Manager (keys)   ECR (scanned images)   CloudWatch (logs, alarms)
+```
+
+```bash
+AWS_PROFILE=... AWS_REGION=ap-southeast-2 infra/deploy.sh     # build, push, deploy; prints the link
+AWS_PROFILE=... AWS_REGION=ap-southeast-2 infra/destroy.sh    # removes all of it, visits included
+```
+
+- **Two copies are safe.** Work is leased from the database, a page asks any copy, and a copy that dies mid-visit costs nothing: the audio waits on the laptop and is sent again to the other one.
+- **A bad release undoes itself** when its health check fails. More copies start when the processor is busy.
+- **Closed by default.** The load balancer answers only our own CloudFront, the app only the balancer, the database only the app. The app itself has no AWS permissions.
+- **For a real clinic, change three things:** a domain name, so that the step from CloudFront to the balancer is encrypted too; a standby database (`MultiAZ`) kept on deletion; and an address that receives the alarms.

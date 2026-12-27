@@ -18,6 +18,7 @@ LEASE_S = 45.0  # renewed every 15 s while working, so a restart is noticed with
 MAX_ATTEMPTS = 3
 BUSY_WAITS = [3, 5, 8, 12, 20, 30, 40]  # about two minutes of trying before asking the doctor
 WORKERS = 12
+IDLE_S = 1.5  # twelve of them look in turn, so new work still starts within a fraction of a second
 
 
 class StaleJob(Exception):
@@ -186,7 +187,7 @@ async def worker_loop(handler: Handler, stop: asyncio.Event, concurrency: int = 
                 busy = False
             if not busy:
                 try:
-                    await asyncio.wait_for(stop.wait(), 0.25)
+                    await asyncio.wait_for(stop.wait(), IDLE_S)
                 except TimeoutError:
                     pass
 
