@@ -188,7 +188,7 @@ class Guard:
             v = await asyncio.to_thread(judge, before, [s.text for s in batch])
             private, unsure = ([s for n, s in enumerate(batch, 1) if n in ns] for ns in (v.private, v.unsure))
         except LLMError as exc:
-            private, unsure = [], [s for s in batch if voice_pause.addressed(s.text) or (MACHINE.search(s.text) and REFUSE.search(s.text))]
+            private, unsure = [], [s for s in batch if MACHINE.search(s.text) and REFUSE.search(s.text)]  # its name alone is no request for privacy
             log.warning("privacy check unavailable: %s", exc.code)
         if self.stopped:
             return
@@ -207,7 +207,7 @@ class Guard:
             self._spawn(finish())
 
     async def _second_ear(self, turn: int, word: int, start: int, end: int, not_before: int | None = None, again: bool = False) -> None:
-        """`not_before` is set when the trigger word was heard: then doubt becomes a question, never silence."""
+        """`not_before` is set when the trigger word was heard: then the voice itself is listened to as well."""
         clip = self._clip(start, end)
         heard = await asyncio.to_thread(speech.second_ear, clip)
         if self.stopped:
@@ -227,10 +227,7 @@ class Guard:
             elif wanted is None and not again:  # both busy at once: one more try, then a question if it matters
                 await asyncio.sleep(RETRY_S)
                 await self._second_ear(turn, word, start, end if not_before is None else self.end, not_before, True)
-            elif wanted is None and not_before is not None:
-                self.held = said
-                await self.hold(said)
-            elif wanted is None and self.deaf:
+            elif wanted is None and self.deaf:  # "Hey Scribe" and nothing more is known: no reason to go private, but say that a request may be missed
                 await self.deaf()
         elif words and voice_pause.addressed(said.text) and not self.called:
             self._called(turn, word, start + LAG)

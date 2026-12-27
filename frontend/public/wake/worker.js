@@ -1,6 +1,6 @@
 // Hears "Hey Scribe" on this device. Sound comes in; when the word is heard, a number goes out: how long ago it began; nothing here can reach the network with sound.
 // Engine: sherpa-onnx keyword spotting (Apache-2.0), model zh-en 3M (2025-12-20). See NOTICE.txt.
-let kws, open, closed, secret = false; // closed: hears only "Hey Scribe, continue"
+let kws, open, whole, answer, secret = false; // private mode: whole hears "Hey Scribe, continue"; answer only "continue", after Scribe has asked
 self.Module = {
   locateFile: (f) => "/wake/" + f,
   print: () => {}, printErr: () => {},
@@ -16,8 +16,8 @@ self.Module = {
         maxActivePaths: 8, numTrailingBlanks: 1, keywordsScore: 2, keywordsThreshold: 0.1, keywords,
       });
       kws = open = make(self.KEYWORDS);
-      if (secret) { closed = make(self.CONTINUE); kws = closed; }
       self.make = make;
+      if (secret) prepare();
       postMessage("ready");
     } catch { postMessage("failed"); }
   },
@@ -28,6 +28,26 @@ self.Module = {
 const EVERY = 4, LIFE = 26; // tenths of a second
 let levels = [], recent = [], since = 99, ears = [], second = 0; // second: tenths of a second left for another listener to agree
 const drop = () => { ears.forEach((e) => e.stream.free()); ears = []; second = 0; };
+// Private mode. Leaving it by mistake would record what must not be recorded, so it takes either the whole phrase in one breath,
+// or the name, heard by two listeners, then Scribe's own "Still private. Say continue", and then that word.
+const BREATH = 18, ANSWER = 80; // tenths of a second to finish the phrase, and to answer
+let left = 0, asked = false, certain = false, voice = 1, late = [], tape = [];
+const prepare = () => { whole ??= self.make(self.CONTINUE); answer ??= self.make(self.ANSWER); };
+const quit = () => { late.forEach((e) => e.stream.free()); late = []; left = 0; asked = certain = false; };
+const listenFor = (engine) => { drop(); quit(); kws = engine; since = 99; };
+const found = (engine, ear) => { while (engine.isReady(ear.stream)) { engine.decode(ear.stream); if (engine.getResult(ear.stream).keyword) return true; } return false; };
+function goOn() { listenFor(open); postMessage("continue"); }
+function named(ear) { // the name was heard: does the rest of the phrase follow?
+  if (left) { certain = true; return; }
+  left = BREATH;
+  voice = ear.gain;
+  for (const start of [22, 18, 14, 11]) {
+    const e = { stream: whole.createStream(), gain: voice };
+    e.stream.acceptWaveform(16000, new Float32Array(6400));
+    tape.slice(-start).forEach((x) => feed(e, x));
+    late.push(e);
+  }
+}
 function feed(ear, x) {
   const y = new Float32Array(x.length);
   for (let i = 0; i < x.length; i++) y[i] = Math.max(-1, Math.min(1, x[i] * ear.gain));
@@ -37,38 +57,44 @@ self.onmessage = (e) => {
   if (e.data === "private" || e.data === "open") {
     secret = e.data === "private";
     if (!kws) return;
-    drop();
-    if (secret) closed ??= self.make(self.CONTINUE);
-    kws = secret ? closed : open;
+    if (secret) prepare();
+    return listenFor(open);
+  }
+  if (e.data === "ask") { // "Say continue" has been said aloud: now the answer
+    if (kws && secret) { listenFor(answer); left = ANSWER; asked = true; }
     return;
   }
   if (!kws) return;
   if (e.data === "reset") return drop();
   if (e.data === "ping") return postMessage("pong"); // for measuring how far behind it is
+  if (left && !--left) { const ask = certain && !asked; listenFor(open); if (ask) postMessage("name"); } // only the name: Scribe says how to go on
   const pcm = new Int16Array(e.data), x = new Float32Array(pcm.length);
   let sum = 0;
   for (let i = 0; i < pcm.length; i++) { x[i] = pcm[i] / 32768; sum += x[i] * x[i]; }
   const rms = Math.sqrt(sum / x.length);
   levels = [...levels.slice(-59), rms];
   recent = [...recent.slice(-3), x];
+  tape = secret ? [...tape.slice(-24), x] : [];
+  for (const e of late) { feed(e, x); if (found(whole, e)) return goOn(); }
   since++;
   const heard = levels.filter((v) => v > 1e-5).sort((a, b) => a - b);
   const room = heard.length > 10 ? heard[Math.floor(heard.length * 0.2)] : 0;
   ears.forEach((ear) => feed(ear, x));
   if (rms > Math.max(0.0008, 1.5 * room) && since >= EVERY && !second) {
-    const ear = { stream: kws.createStream(), age: 0, gain: Math.min(40, 0.1 / Math.max(...levels.slice(-15), 1e-4)) };
+    const ear = { stream: kws.createStream(), age: 0, gain: asked ? voice : Math.min(40, 0.1 / Math.max(...levels.slice(-15), 1e-4)) };
     ear.stream.acceptWaveform(16000, new Float32Array(6400));
     recent.forEach((r) => feed(ear, r));
     ears.push(ear);
     since = 0;
   }
-  ears = ears.filter((ear) => ++ear.age <= (secret ? 42 : LIFE) || (ear.stream.free(), false));
+  ears = ears.filter((ear) => ++ear.age <= LIFE || (ear.stream.free(), false));
   for (const ear of [...ears]) {
     while (kws.isReady(ear.stream)) {
       kws.decode(ear.stream);
       if (!kws.getResult(ear.stream).keyword) continue;
       since = 0;
-      if (secret) { postMessage("continue"); return drop(); }
+      if (asked) return goOn();
+      if (secret) { named(ear); ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
       if (second) { postMessage("sure"); return drop(); } // two listeners that began at different moments heard it
       postMessage(ear.age);
       second = 4;

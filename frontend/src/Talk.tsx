@@ -6,6 +6,8 @@ export interface Turn { key: string; text: string; done: boolean; at: number; en
 interface Props {
   visit: Visit; micOn: boolean; turns: Turn[]; liveOff: boolean; deaf: boolean; online: boolean; seconds: number; level: number; silent: boolean; busy: boolean;
   onStart: () => void; onPause: () => void; onFinish: (next: boolean) => void; onUpload: (f: File) => void; onText: (t: string) => void;
+  /** Somebody asked for privacy. Otherwise the recording was only interrupted. */
+  secret: boolean;
   unsure: boolean; byVoice: boolean; onAnswer: (yes: boolean) => void; onForget: (seconds: number) => Promise<number>; onAgreed: () => void;
   guarded: boolean; onMicOff: () => void; onHand: () => void; onSample: (name: string) => void; ahead: React.ReactNode;
 }
@@ -70,11 +72,11 @@ export default function Talk(p: Props) {
       <section className="private">
         <div role="status">
           <MicOff size={54} aria-hidden="true" />
-          <h2>{p.guarded ? "Private" : "Not listening"}</h2>
-          <p>{p.guarded ? "Nothing said now is saved or sent. Only this computer is listening, and only for “Hey Scribe, continue”." : "The microphone is off. Nothing said now is heard, saved or sent."}</p>
-          {p.byVoice && <p className="why">Turned off because someone asked for privacy. Not what you wanted? Press “Listen again”.</p>}
+          <h2>{p.secret ? "Private" : "Not recording"}</h2>
+          <p>{!p.secret ? "This visit was interrupted, not ended. Nothing said now is part of it. Say “Hey Scribe, continue”, or press Continue." : p.guarded ? "Nothing said now is saved or sent. Only this computer is listening, and only for “Hey Scribe, continue”." : "The microphone is off. Nothing said now is heard, saved or sent."}</p>
+          {p.secret && p.byVoice && <p className="why">Turned off because someone asked for privacy. Not what you wanted? Press “Continue”.</p>}
         </div>
-        <button className="again" onClick={p.onStart} disabled={p.busy} autoFocus><Play size={20} /> Listen again</button>
+        <button className="again" onClick={p.onStart} disabled={p.busy} autoFocus><Play size={22} /> Continue</button>
         {p.guarded && <button onClick={p.onMicOff}><MicOff size={18} /> Turn the microphone fully off</button>}
         {(p.seconds > 0 || forgot > 0) && <div className="forget">
           <button onClick={() => void p.onForget(60).then((gone) => setForgot((n) => n + gone))} disabled={p.busy || p.seconds <= 0}><Eraser size={18} /> {forgot ? "Forget one more minute" : "Also forget the last minute"}</button>

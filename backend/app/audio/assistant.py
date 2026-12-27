@@ -29,7 +29,7 @@ def _tool(name: str, description: str, /, **fields) -> dict:
 
 
 TOOLS = [
-    _tool("start_visit", "Start listening to the person who is already here. If the doctor says next, or asks to call or send someone in, use next_patient instead. Details are optional: never ask for them first.", **DETAILS),
+    _tool("start_visit", "Start listening to the person who is already here, or go on with a visit that was paused or interrupted (continue, resume, go on). If the doctor says next, or asks to call or send someone in, use next_patient instead. Details are optional: never ask for them first.", **DETAILS),
     _tool("next_patient", "The next or a new patient. Ends the visit being recorded, opens the next slip and starts listening. Details optional: never ask first.", **DETAILS),
     _tool("finish_visit", "The consultation is over: stop recording and write the prescription."),
     _tool("open_patient", "Show another patient's slip from today's list, only when asked to open, show or go to it: open Ravi, show number 3. Being told a name ('the patient's name is Ravi') is set_patient.", name=S, number=N),
@@ -179,13 +179,17 @@ def _who(p: dict) -> str:
     return ", ".join(x for x in ("no name yet" if p["name"].startswith("Walk-in") else p["name"], age, {"M": "male", "F": "female"}.get(p.get("sex", ""), "")) if x)
 
 
+RECORDED = ("A consultation is being recorded: doctor and patient are talking to each other. Act only if the words clearly ask YOU to do something. "
+            "Symptoms, answers, advice, medicines and somebody saying their own name or age are the consultation: call stop_talking.")
+
+
 def situation(desk: Desk) -> str:
     with transaction() as db:
         rows = _rows(db, desk.tenant)
         now = next((r for r in rows if r["id"] == desk.visit), None)
         lines = [f"{r['token']}. {_who(r['patient'])}: {STATE[r['state']]}" for r in rows[-25:]]
     here = f"On the screen: number {now['token']}, {_who(now['patient'])}, {STATE[now['state']]}." if now else "On the screen: the form for a new patient."
-    return f"\n\nNOW. {here} {'A consultation is being recorded.' if desk.recording else 'Nothing is being recorded.'}\nTODAY'S LIST\n" + ("\n".join(lines) or "empty")
+    return f"\n\nNOW. {here} {RECORDED if desk.recording else 'Nothing is being recorded.'}\nTODAY'S LIST\n" + ("\n".join(lines) or "empty")
 
 
 def _spoken_medicine(m) -> str:
@@ -343,7 +347,7 @@ def _do(db, desk: Desk, visit: Visit | None, name: str, args: dict, heard: str) 
             return _refuse("This visit is already being recorded.")
         return _screen("next" if name == "next_patient" or desk.recording else "start", patient=details) | ({"unheard": unheard} if unheard else {})
     if name == "finish_visit":
-        return _screen("finish") if desk.recording or (visit and visit.state == "paused") else _refuse("Nothing is being recorded.")
+        return _screen("finish") if desk.recording or (visit and visit.state in ("paused", "recording")) else _refuse("Nothing is being recorded.")
     if name == "go_private":
         return _screen("private") if desk.recording else _refuse("Nothing is being recorded now.")
     if name == "forget_last_minute":

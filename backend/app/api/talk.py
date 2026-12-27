@@ -38,13 +38,20 @@ NOISE_S = 2.5  # somebody else keeps talking: no new words for this long is an e
 MOMENT_S = 2.2  # without any sign, "one moment please"
 SPARE_S = 240.0  # a connection made ready before it is needed is given up after this long
 LONGEST_S = 120.0
-UNPROVEN_S = 7.0  # the device woke, but nobody said "Hey Scribe"
+UNPROVEN_S = 4.0  # the device woke, but nobody said "Hey Scribe". Longer while the same sentence is still being spoken
+NOTHING_S = 7.0  # of quiet after something was heard, and still no answer
+TALK_S = 9.0  # so much speech without a request, during a visit, is the visit itself
+VISIT = "That sounded like the visit, so I did nothing. Say “Hey Scribe” when you need me."
 WAIT_S = 6.0  # and this much more before saying that the service is busy
 SLOW_S = 3.5  # the model has not reacted to words the rules understand
 LONGEST_REPLY = 30  # words; the read-back may be longer
 SAID_FIRST = ("start_visit", "next_patient", "finish_visit")  # confirmed when decided; if it then fails, Scribe says why
 ONLY_APP = "I can only help with the clinic app. Medical decisions are yours, doctor."
 BUSY = "The voice service is busy. You can say start, finish, next patient, or go private."
+
+
+# During a visit "my name is Ravi, I am 45" is the patient talking to the doctor, not a request.
+OWN = re.compile(r"(?i)\b(my name|i am|i'm|mera|meri|mujhe|naa|naaku|naku|en peru|enakku)\b|मेरा|मेरी|मुझे|నా |నాకు|என் |எனக்கு|ನನ್ನ|എന്റെ|আমার|મારું|ਮੇਰਾ")
 
 
 class Ended(Exception):
@@ -89,6 +96,7 @@ class Talk:
         self.tape: deque[bytes] = deque(maxlen=150)  # the last seconds, in case another provider has to take over
         self.pause_at = 0  # how often speech had begun when the model was asked
         self.since: dict[str, float] = {}
+        self.sentence_no = 0  # counts pauses and answers: a timer for one sentence must not end another
 
     # ---- small things ---------------------------------------------------------------------------
 
@@ -103,10 +111,21 @@ class Talk:
             if not self.over.is_set():
                 await self.ws.send_json(message)
 
-    async def end(self) -> None:
+    async def end(self, why: str = "done", mine: bool = True, note: str = "") -> None:
+        """`mine`: it was meant for Scribe, so it is taken out of the visit. If not, the visit keeps those words."""
         if not self.over.is_set():
-            await self.send(type="end")
+            log.info("scribe ended: %s mine=%s called=%s", why, mine, self.proven.is_set())
+            await self.send(type="end", mine=mine, **({"note": note} if note else {}))
             self.over.set()
+
+    async def not_mine(self, why: str) -> None:
+        """Patient and doctor are talking to each other: do nothing, say nothing, and leave their words in the visit."""
+        self.calm()
+        await self.end(why, mine=False, note=VISIT if self.proven.is_set() else "")
+
+    def among_people(self) -> bool:
+        """During a visit, and Scribe has not asked anything: what is heard may be for somebody else."""
+        return self.desk.recording and not (self.review or self.answers or self.acted or self.waiting_for_more)
 
     def words(self) -> str:
         return " ".join(self.turns[n] for n in sorted(self.turns)).strip()
@@ -197,6 +216,8 @@ class Talk:
             if self.asked_model:
                 self.asked_model = False
                 await self.send(type="hearing")
+        elif self.among_people() and ear.spoken > (TALK_S if self.greeted else TALK_S + 4):
+            await self.not_mine("the talk went on")
         elif not self.asked_model and ear.spoken >= turns.LEAST and (ear.quiet >= EARLY_S or (self.word_at and time.monotonic() - self.word_at > NOISE_S)):
             await self.paused()
 
@@ -206,12 +227,23 @@ class Talk:
         self.spawn(self.greet())
         self.spawn(self.at_once())
         self.pause_at = self.ear.starts if self.ear else 0
+        self.sentence_no += 1
+        self.spawn(self.nothing_came(self.sentence_no))
         if self.live and not self.own_words:
             self.live.settle()
         if not self.sound.full():
             self.sound.put_nowait(b"")
         self.soon()
         await self.send(type="thinking")
+
+    async def nothing_came(self, sentence: int) -> None:
+        """Something was heard, but neither words nor an answer followed: never wait for ever."""
+        await asyncio.sleep(NOTHING_S)
+        if self.over.is_set() or self.ear is None or self.sentence_no != sentence or not self.asked_model or not self.proven.is_set():
+            return
+        if self.acted or self.used or self.replying or self.playing or self.busy or self.waiting_for_more or self.review:
+            return
+        await (self.not_mine("nothing came") if self.among_people() and self.greeted else self.lost("nothing came"))
 
     async def at_once(self) -> None:
         """Exactly "start", "next patient" or "we are done" needs no model."""
@@ -238,7 +270,8 @@ class Talk:
     async def greet(self, alone: bool = False) -> None:
         """"Hey Scribe" and nothing more: "Yes, doctor?". The model never hears it: given only the name, it guesses, and once in two
         times it started a visit. `alone`: the page heard no more sound after the name."""
-        if self.greeted or self.answers or self.review:
+        again = self.greeted and not alone  # "Hey Scribe" once more, while it already listens: it answers once more
+        if (self.greeted and not again) or self.answers or self.review:
             return
         mark, quiet = self.ear.starts if self.ear else 0, 0.0 if alone else SPEAK_S
         for _ in range(36 if alone else 16):  # the words can take seconds on a slow line
@@ -254,7 +287,7 @@ class Talk:
         else:
             if not self.proven.is_set() or self.asked() or self.greeted or self.playing:
                 return
-        if self.greeted:
+        if self.greeted and not again:
             return
         self.greeted = True
         if not self.proven.is_set():
@@ -300,7 +333,8 @@ class Talk:
             await self.send(type="proven")
         if not (self.sorry and not self.words()[self.mark :].strip()):
             self.stir()
-        q = commands.quick(self.words(), self.proven.is_set()) if not self.review else {"action": "none", "patient": {}}
+        # After "Yes, doctor?" only the new sentence counts.
+        q = commands.quick(self.words()[self.mark :] if self.greeted else self.words(), self.proven.is_set()) if not self.review else {"action": "none", "patient": {}}
         await self.send(type="heard", text=self.words()[self.mark :].strip(), action=q["action"], patient=q["patient"])
         if q["action"] == "private" and self.desk.recording and not self.acted:
             self.acted = True
@@ -321,6 +355,8 @@ class Talk:
         if silent() and commands.quick(said, self.proven.is_set())["action"] == "none" and self.proven.is_set():
             await asyncio.sleep(WAIT_S)  # nothing the rules could do: "One moment" was said, and the answer may still come
         if silent():
+            if self.proven.is_set() and self.own_words and not self.sorry and not self.only_called() and commands.quick(said)["action"] == "none":
+                return await (self.not_mine("no answer") if self.among_people() and self.greeted else self.lost("no answer in time"))
             await self.by_rules()
 
     async def by_rules(self) -> None:
@@ -378,6 +414,7 @@ class Talk:
         elif kind == "played":
             self.playing = False
             self.asked_model = False
+            self.sentence_no += 1
             if self.ear:
                 self.ear.reset()
             if self.over.is_set() or self.busy or self.waiting_for_more or self.replying:
@@ -686,7 +723,9 @@ class Talk:
         if self.acted and name in assistant.SILENT:
             return None if self.ruling else await self.end()  # the rules are doing it at this moment
         if name == "stop_talking":
-            return await self.lost("not meant for it")
+            return await (self.not_mine("not meant for it") if self.among_people() else self.lost("not meant for it"))
+        if name == "set_patient" and self.among_people() and self.greeted and OWN.search(self.words()[self.mark :]):
+            return await self.not_mine("a patient introduced themselves")
         if name not in ("look_up", "read_back"):
             self.acted = True
         if name in ("set_patient", "start_visit", "next_patient", "change_prescription", "answer_question", "sign"):
@@ -753,8 +792,10 @@ class Talk:
     async def unproven(self) -> None:
         await self.begun.wait()
         await asyncio.sleep(UNPROVEN_S)
+        if self.ear and self.ear.starts == 1 and self.ear.quiet < EARLY_S:  # still the first sentence: its words come when it ends
+            await asyncio.sleep(3)
         if not self.proven.is_set():
-            await self.end()
+            await self.end("nobody said its name", mine=False)
 
 
 _spares: set[int] = set()

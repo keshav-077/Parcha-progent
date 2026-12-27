@@ -80,7 +80,7 @@ export class Recorder {
   samples = 0;
   private quietSince = 0;
   private lock: WakeLockSentinel | null = null;
-  /** The doctor is talking to Scribe, not to the patient: silence is recorded instead. */
+  /** The doctor may be talking to Scribe. It is still recorded; if it really was for Scribe, that stretch is silenced afterwards. */
   private hushed = false;
   get hush() { return this.hushed; }
   set hush(on: boolean) {
@@ -192,7 +192,6 @@ export class Recorder {
       session: this.session, epoch: this.grant.epoch, grant: this.grant.grant_version,
       seq: this.seq++, start: this.samples, count: pcm.byteLength / 2,
     };
-    if (this.hush) pcm = new ArrayBuffer(pcm.byteLength);
     this.samples += meta.count;
     if (meta.seq % 10 === 0) count(this.session, meta.epoch, this.samples);
     const wave = new Int16Array(pcm);

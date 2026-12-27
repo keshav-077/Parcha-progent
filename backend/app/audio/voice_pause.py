@@ -10,6 +10,8 @@ from app.rx.translit import latin, skeleton
 # After "Scribe", these mean private at once, even before the sentence ends.
 STRONG = {"private", "privacy", "privet", "incognito", "mute", "pause", "personal", "secret", "confidential", "प्राइवेट", "प्रायवेट", "प्राईवेट", "पर्सनल", "पॉज", "ప్రైవేట్", "ప్రైవేటు",
           "ప్రైవసీ", "పర్సనల్", "பிரைவேட்", "ಪ್ರೈವೇಟ್", "പ്രൈവറ്റ്", "প্রাইভেট", "પ્રાઇવેટ", "ਪ੍ਰਾਈਵੇਟ"}
+# Of these, the ones that are also ordinary words count only directly after "Hey Scribe" (and "please", "can you"): a patient may have "a personal problem".
+LOOSE = {"pause", "personal", "secret", "confidential", "पर्सनल", "पॉज", "పర్సనల్"}
 # These need the finished sentence: "Hey Scribe, stop" is a command, "Hey Scribe, stop Telma" is not.
 WEAK = {"stop", "off", "band", "bandh", "bund", "ruko", "ruk", "quiet", "aapu", "aapandi", "apandi", "बंद", "रुको", "रुक", "थांब", "थांबव", "ఆపు", "ఆపండి", "ఆపేయ్", "ఆపేయండి", "బంద్",
         "நிறுத்து", "நிறுத்துங்கள்", "ನಿಲ್ಲಿಸು", "ನಿಲ್ಲಿಸಿ", "നിർത്തൂ", "നിർത്തുക", "বন্ধ", "બંધ", "ਬੰਦ"}
@@ -62,7 +64,7 @@ def spot(words: list[str], finished: bool = True) -> int | None:
         if is_name(token):
             start = flat[k - 1][1] if k and tokens[k - 1] in ("hey", "hi", "ok", "okay", "hello", "hai", "he", "हे", "है", "हाय", "అరే", "హే", "హాయ్", "ஹே", "ಹೇ", "ഹേ", "হে", "હે", "ਹੇ") else flat[k][1]
             near = tokens[k + 1 : k + 9]
-            hit = next((j for j, t in enumerate(near) if t in STRONG), None)
+            hit = next((j for j, t in enumerate(near) if t in STRONG and (t not in LOOSE or all(x in FILLER or x in ("is", "very") for x in near[:j]))), None)
             if hit is not None and not NOT & set(near[: hit + 2]):
                 return start
             after = rest(k + 1)

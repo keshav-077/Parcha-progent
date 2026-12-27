@@ -290,11 +290,11 @@ class Ear:
         return self.speaking and not was
 
 
-def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok": True}, sound=()):
+def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok": True}, sound=(), more=0.3):
     """`sound`: 1 a tenth of a second of speech, 0 of quiet, a fraction: that many seconds pass."""
     monkeypatch.setattr(talk.turns, "Ear", Ear)
-    monkeypatch.setattr(talk, "MORE_S", 0.3)
-    monkeypatch.setattr(talk, "ANSWER_S", 0.3)
+    monkeypatch.setattr(talk, "MORE_S", more)
+    monkeypatch.setattr(talk, "ANSWER_S", max(more, 0.3))
     monkeypatch.setattr(talk, "LiveText", Words)
     monkeypatch.setattr(agent, "connect", connect)
     monkeypatch.setattr(talk, "UNPROVEN_S", 0.6)
@@ -546,3 +546,55 @@ def test_nothing_is_done_when_only_its_name_was_said(doctor, monkeypatch, words,
 def test_only_the_bare_command_skips_the_model(words, action):
     from app.audio import commands
     assert commands.plain(words) == action
+
+
+# ---- whose words are they? --------------------------------------------------------------------
+
+def last(out):
+    return next(m for m in reversed(out) if m["type"] == "end")
+
+
+def test_words_not_meant_for_scribe_stay_in_the_visit(doctor, monkeypatch):
+    connect, _ = model(("call", ("1", "stop_talking", {})))
+    out = converse(doctor, monkeypatch, "Hey Scribe, the fever comes at night", connect, "recording=1")
+    assert kinds(out) == ["end"] and last(out)["mine"] is False and "did nothing" in last(out)["note"]
+
+
+def test_a_request_is_taken_out_of_the_visit(doctor, monkeypatch):
+    connect, _ = model(("call", ("1", "look_up", {"what": "today"})), ("said", "Nobody is waiting."), ("audio", b"\0\0"), ("turn", None))
+    assert last(converse(doctor, monkeypatch, "Hey Scribe, who is waiting", connect, "recording=1"))["mine"] is True
+
+
+def test_a_talk_that_goes_on_is_not_a_request(doctor, monkeypatch):
+    monkeypatch.setattr(talk, "TALK_S", 1.0)
+    monkeypatch.setattr(talk, "UNPROVEN_S", 9)
+    out = converse(doctor, monkeypatch, "", model(3.0)[0], "recording=1&sure=1", sound=[1] * 60)
+    assert "do" not in kinds(out) and last(out)["mine"] is False
+
+
+def test_an_interrupted_visit_can_be_finished_by_voice(doctor):
+    v = doctor.ok("POST", "/v1/patients", json={"name": "Ravi"})
+    doctor.ok("POST", f"/v1/visits/{v['id']}/start")
+    assert ask(desk(v, "we are done"), "finish_visit")["screen"]["action"] == "finish"  # the page was reloaded: the microphone is off
+
+
+def test_hey_scribe_again_while_it_listens_is_answered_again(doctor, monkeypatch):
+    connect, _ = model(2.0, ("words", (2, "Hey Scribe", True)), 4.0)
+    out = converse(doctor, monkeypatch, "Hey Scribe", connect, "recording=1", sound=(*ON, *OFF, *OFF, 1.9, *ON, *OFF, *OFF), more=2.0)
+    assert [m["name"] for m in out if m["type"] == "clip"] == ["yes", "yes"]
+
+
+def test_a_sound_without_words_does_not_leave_it_hanging(doctor, monkeypatch):
+    monkeypatch.setattr(talk, "NOTHING_S", 0.5)
+    monkeypatch.setattr(talk, "UNPROVEN_S", 9)
+    out = converse(doctor, monkeypatch, "", model(5.0)[0], "recording=1&sure=1", sound=(*ON, *OFF, *OFF, 0.8))
+    assert last(out)["type"] == "end" and "do" not in kinds(out)
+
+
+def test_the_timer_of_one_sentence_does_not_end_the_next(doctor, monkeypatch):
+    """Scribe asks, the doctor answers a few seconds later: the timer of the first request must not close the conversation."""
+    monkeypatch.setattr(talk, "NOTHING_S", 1.6)
+    connect, _ = model(0.3, ("call", ("1", "look_up", {"what": "today"})), ("said", "Nobody is waiting. Shall I start?"), ("audio", b"\0\0"), ("turn", None),
+                       1.6, ("words", (2, "yes start", True)), ("call", ("2", "start_visit", {})))
+    out = converse(doctor, monkeypatch, "Hey Scribe, who is waiting", connect, sound=(*ON, *OFF, 1.2, *ON, *OFF), more=3.0)
+    assert [m["action"] for m in out if m["type"] == "do"] == ["start"]

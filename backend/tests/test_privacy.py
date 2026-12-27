@@ -240,9 +240,10 @@ def test_a_sentence_wiped_off_the_screen_is_checked(monkeypatch):
 
 
 @pytest.mark.parametrize(("second", "opinion", "want"), [
-    ([("Hey Scribe, go private.", 0.2)], None, [(3, "said")]), (None, True, [(3, "meant")]), (None, None, [(3, "asked")]), ([], None, [(3, "asked")]), (None, False, []),
-    ([("Hey Scribe, what", 0.2)], None, [(3, "asked")]), ([("आईये बच्चे", 0.0)], True, [(3, "meant")])])
+    ([("Hey Scribe, go private.", 0.2)], None, [(3, "said")]), (None, True, [(3, "meant")]), (None, None, [(0, "told")]), ([], None, [(0, "told")]), (None, False, []),
+    ([("Hey Scribe, what", 0.2)], None, [(0, "told")]), ([("आईये बच्चे", 0.0)], True, [(3, "meant")])])
 def test_a_glimpse_of_the_trigger_word_is_followed_up(monkeypatch, second, opinion, want):
+    """Its name alone is no request for privacy: if nobody can tell what followed, the doctor is warned and the visit goes on."""
     seen = []
     monkeypatch.setattr(privacy, "CALLED_S", 0.05)
     monkeypatch.setattr(privacy, "RETRY_S", 0.02)
@@ -259,7 +260,9 @@ def test_a_glimpse_of_the_trigger_word_is_followed_up(monkeypatch, second, opini
 
         async def nothing(*_):
             pass
-        g = privacy.Guard(stop, hold, nothing)
+        async def deaf():
+            seen.append((0, "told"))
+        g = privacy.Guard(stop, hold, nothing, deaf)
         for n, text in enumerate(("in the evening. Hey", "in the evening. Hey Scribe, go", "in the evening.", "in the evening.")):
             g.hear(bytes(8000), (n + 1) * 4000)
             await g.words(3, text, False)
@@ -391,3 +394,10 @@ def test_a_false_alarm_never_becomes_a_command(text):
 @pytest.mark.parametrize(("text", "action"), [("twice a day for three days. Hey Scribe, finish", "finish"), ("Hey describe, next patient Ravi", "next"), ("హే స్క్రైబ్, start", "start"), ("Scribe, finish", "finish")])
 def test_a_real_call_is_found_even_after_other_words(text, action):
     assert commands.quick(text, sure=False)["action"] == action
+
+
+@pytest.mark.parametrize(("text", "stops"), [("Hey Scribe, pause", True), ("Hey Scribe, can you please pause", True), ("Hey Scribe, go private", True), ("Hey Scribe, this is personal", True),
+                                             ("Hey Scribe, she has a personal problem at home", False), ("Hey Scribe, the pain is a secret from his wife", False)])
+def test_ordinary_words_after_its_name_do_not_stop_the_recording(text, stops):
+    from app.audio import voice_pause
+    assert (voice_pause.spot(text.split()) is not None) is stops

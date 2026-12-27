@@ -19,8 +19,10 @@ interface Events {
   act(d: Do): Promise<{ ok: boolean; why?: string; recording?: boolean }>;
   /** Something was changed on the server. */
   changed(): void;
-  /** The exchange is over. */
-  over(): void;
+  /** The exchange is over. `mine`: something was asked of Scribe. If not, what was said belongs to the visit. */
+  over(mine: boolean): void;
+  /** Scribe has stopped speaking: its own voice up to here is never part of the visit. */
+  spoke(): void;
   /** "Hey Scribe, continue", recognised on this device while private. */
   resume(): void;
   desk(): Desk;
@@ -35,6 +37,7 @@ const FRAME = 1600; // a tenth of a second
 const IDLE_MS = 10 * 60 * 1000;
 const MIC = "microphone";
 const RECENT_MS = 4 * 60 * 1000; // a connection is kept ready this long after Scribe was last used
+const AGAIN_MS = 8000; // "Hey Scribe" a second time within this long is certain
 const SILENCE = new ArrayBuffer(FRAME * 2);
 
 /** Raw sound: noise suppression silences quiet voices and cuts off the first sound of a word. */
@@ -148,6 +151,12 @@ export class Ears {
   private agree = 0; // tenths of a second in which a second listener may agree
   private spare: WebSocket | null = null; // connected before it is needed; no sound goes through it until "Hey Scribe"
   private used = 0;
+  private named = 0; // when "Hey Scribe" was last heard, or the last exchange ended
+  private doubt = 0; // when it was heard but not confirmed
+  private acting = 0;
+  private lonely = false; // this server keeps no connections ready
+  /** The visit Scribe is asking about after it ended. */
+  reviewing = "";
   state: EarState = "off";
   recording = false;
 
@@ -193,8 +202,9 @@ export class Ears {
     const settle = (note?: string) => { this.engineReady = true; if (this.state === "loading" && this.stream) this.set("ready"); if (note) this.events.note(note); };
     w.onmessage = (e) => {
       if (typeof e.data === "number") this.wake(e.data);
-      else if (e.data === "sure") { this.tone(); this.tell("sure"); }
+      else if (e.data === "sure") this.sure();
       else if (e.data === "continue") { if (this.guarded) this.events.resume(); }
+      else if (e.data === "name") void this.askToContinue();
       else if (e.data !== "pong") settle(e.data === "failed" ? "This browser cannot hear “Hey Scribe” by itself. Tap the badge, then speak." : undefined);
     };
     w.onerror = () => settle("“Hey Scribe” could not be loaded. Tap the badge, then speak.");
@@ -230,7 +240,12 @@ export class Ears {
 
   /** The wake word, a tap on the badge, or "Hey Scribe" seen in the live words of a visit. Also interrupts Scribe. */
   wake(ago = 0, sure = false): void {
-    if (this.guarded || !(this.state === "ready" || this.state === "speaking")) return;
+    const now = Date.now(), again = !sure && now - this.doubt > 1000 && now - this.doubt < AGAIN_MS;
+    // While it is not certain that Scribe was called, or while the page is being written, the name is still listened for.
+    if (this.guarded || !(this.state === "ready" || this.state === "speaking" || (this.talking && ((again && !this.toned) || this.writing)))) return;
+    this.named = now;
+    this.doubt = sure || again ? 0 : now;
+    this.reviewing = "";
     this.voice.stop();
     this.began = Math.min(this.recent.length, ago + 7);
     this.kept = this.recent.slice(-Math.max(10, this.began));
@@ -238,6 +253,39 @@ export class Ears {
     this.past = sure ? 99 : 0;
     this.more = 0;
     this.call({ sure: sure ? "1" : "0" });
+    if (again) this.sure();
+  }
+  /** The transcript of the visit shows "Hey Scribe". The device has usually heard it a second before: then this is the same one. */
+  called(): void { if (Date.now() - this.named > AGAIN_MS) this.wake(15, true); }
+
+  /** It was certainly "Hey Scribe". */
+  private sure(): void {
+    if (!this.talking) return;
+    this.doubt = 0;
+    this.tone();
+    this.tell("sure");
+    this.events.proven();
+  }
+  private get writing() { return this.reviewing !== "" && this.state === "thinking"; }
+
+  /** Private, and only the name was said. Nothing is sent; sound is not even listened to while Scribe speaks, or it would answer itself. */
+  private async askToContinue(): Promise<void> {
+    if (!this.guarded || this.state !== "ready") return;
+    this.set("speaking");
+    this.voice.clip("held");
+    await this.voice.finished();
+    if (!this.stream) return;
+    if (!this.socket) this.set("ready");
+    if (!this.guarded) return;
+    this.worker?.postMessage("ask");
+  }
+  /** The doctor has moved on: no more questions about the last visit. */
+  leave(): void {
+    if (!this.reviewing || this.acting) return;
+    this.reviewing = "";
+    if (!this.talking) return;
+    this.voice.stop();
+    this.over(true);
   }
 
   private tell(type: string): void { // also before the connection stands
@@ -255,11 +303,11 @@ export class Ears {
 
   /** Opens the next conversation's connection ahead of time. */
   private keepReady(): void {
-    if (this.spare || this.guarded || !this.stream || Date.now() - this.used > RECENT_MS) return;
+    if (this.lonely || this.spare || this.guarded || !this.stream || Date.now() - this.used > RECENT_MS) return;
     const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/assistant?spare=1`);
     s.binaryType = "arraybuffer";
     const born = Date.now();
-    s.onclose = () => { if (this.spare === s) { this.spare = null; if (Date.now() - born > 20000) this.keepReady(); } }; // refused at once: connect when needed, as before
+    s.onclose = () => { if (this.spare === s) { this.spare = null; if (Date.now() - born > 20000) this.keepReady(); else this.lonely = true; } }; // refused at once: connect when needed, as before
     this.spare = s;
   }
   private letGo(): void {
@@ -273,6 +321,7 @@ export class Ears {
     if (this.guarded || this.state !== "ready") return false;
     this.began = 0;
     this.kept = [];
+    this.reviewing = visit;
     this.call({ sure: "1", review: "1" }, visit);
     return true;
   }
@@ -313,17 +362,22 @@ export class Ears {
     const m = JSON.parse(data);
     const reply = (body: object) => { if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify(body)); };
     if (m.type === "heard") this.events.words({ action: m.action, patient: m.patient, heard: m.text });
-    else if (m.type === "proven") { this.tone(); this.events.proven(); }
+    else if (m.type === "proven") { this.doubt = 0; this.tone(); this.events.proven(); }
     else if ((m.type === "thinking" || m.type === "hearing") && this.state !== "speaking") this.set(m.type);
     else if (m.type === "clip") await this.short(s, m.name, manner);
     else if (m.type === "said") this.events.said(m.text);
     else if (m.type === "hush") this.voice.stop();
     else if (m.type === "changed") this.events.changed();
     else if (m.type === "read") { this.events.said(m.text); if (!mute) { this.set("speaking"); this.voice.read(m.text); } }
-    else if (m.type === "do") reply({ type: "did", id: m.id, ...await this.events.act(m as Do) });
+    else if (m.type === "do") {
+      if (["start", "next", "open", "home"].includes(m.action)) this.reviewing = ""; // moving on because the doctor said so
+      this.acting++;
+      try { reply({ type: "did", id: m.id, ...await this.events.act(m as Do) }); } finally { this.acting--; }
+    }
     else if (m.type === "turn") {
       await this.voice.finished();
       if (this.socket !== s) return;
+      this.events.spoke();
       this.quiet = this.spoken = 0;
       if (m.asking || m.listen) this.set("hearing");
       reply({ type: "played", asking: m.asking });
@@ -332,7 +386,8 @@ export class Ears {
       s.onclose = null;
       s.close();
       await this.voice.finished();
-      if (!this.socket) this.over();
+      if (m.note) this.events.note(m.note);
+      if (!this.socket) this.over(m.mine !== false);
     }
   }
 
@@ -346,18 +401,21 @@ export class Ears {
       await this.voice.finished();
     }
     if (this.socket !== s) return;
+    this.events.spoke();
     this.quiet = this.spoken = 0;
     this.set(name === "moment" ? "thinking" : "hearing");
     if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ type: "played", clip: name }));
   }
 
-  private over(): void {
+  private over(mine = true): void {
     this.hangUp();
+    this.named = Date.now();
+    this.reviewing = "";
     this.kept = [];
     if (this.stream && this.talking) this.set("ready");
     this.used = Date.now();
     this.keepReady();
-    this.events.over();
+    this.events.over(mine);
   }
 
   private pour(): void {
@@ -375,12 +433,13 @@ export class Ears {
     else if (!this.zeros) this.events.dead(false);
     this.recent.push(pcm);
     if (this.recent.length > 40) this.recent.shift();
-    if (this.state === "ready" || this.state === "speaking" || this.agree > 0) { this.agree--; this.worker?.postMessage(pcm.slice().buffer); }
+    const listen = this.guarded ? this.state === "ready" : this.state === "ready" || this.state === "speaking" || this.agree > 0 || this.writing || (this.talking && !this.toned);
+    if (listen) { this.agree--; this.worker?.postMessage(pcm.slice().buffer); }
     if (this.state === "ready") {
       if (!this.recording && !this.guarded && Date.now() - this.heardAt > IDLE_MS) { this.off(); this.events.note("Ten quiet minutes, so the microphone was turned off."); }
       return;
     }
-    if (!this.talking) return;
+    if (!this.talking || this.guarded) return;
     this.kept.push(pcm);
     this.pour();
     if (this.state === "speaking") return;

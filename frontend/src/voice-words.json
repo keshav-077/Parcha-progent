@@ -30,5 +30,9 @@
  "help": {
   "text": "You can say: start, add a medicine, or sign it.",
   "s": 3.5
+ },
+ "held": {
+  "text": "Still private. Say continue when you are ready.",
+  "s": 2.72
  }
 }

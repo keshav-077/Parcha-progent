@@ -288,3 +288,13 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - Decided by the user: Sarvam is the main voice agent, Gemini the backup; Scribe should feel like Alexa and reduce manual work; it acts only when told to.
 - Found on the user's own microphone (hard noise gate, exact silence between words): given only "Hey Scribe", Gemini Live started a visit 5 times in 8, in the live version too. Now the name alone is answered by the page's report, and no action runs without other words.
 - `providers/sarvam.py` gives the same events as the Gemini link. The consultation itself still uses Gemini.
+
+## 17. Who is listening, 28 December 2026
+
+- The user's live test showed: sign-in opened an old visit; a visit whose page was reloaded looked private; "continue" was only known in one breath; "Hey Scribe" got no answer in 2 of 4 calls during visits; patient talk after "Yes, doctor?" filled in patient details.
+- Private now needs a reason (button, clear request, or an unanswered "Go private?"), kept in `sessionStorage`. Anything else is "Not recording", where "Hey Scribe" works normally. A missed "Hey Scribe" no longer raises the privacy question; the page warns instead.
+- Leaving private mode is strict on purpose. A first version with only the name and then "continue" ended private mode by itself once in 40 s of ordinary Telugu talk. Now: the whole phrase in one breath, or the name heard by two listeners, then "Still private. Say continue", then the word. 11 of 12 spoken tries, 0 false exits in 2.4 minutes of talk in three languages.
+- During a visit one call means one request. Sound is kept while Scribe listens and silenced only if it really was for Scribe (`end.mine`).
+- A second "Hey Scribe" while it listens is answered again. A timer belongs to one sentence (`sentence_no`): an old one once closed a conversation in the middle of an answer.
+- Browser tests: "Target crashed" can be the test's own time limit killing the browser. `window.say` waits until the clip has been played.
+- Not done: telling the doctor's voice from others.
