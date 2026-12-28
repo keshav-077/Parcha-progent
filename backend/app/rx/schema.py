@@ -169,7 +169,7 @@ class Item(BaseModel):
     text: str = Field("", max_length=600)
     lines: list[int] = Field(default_factory=list, max_length=40)
     by: Literal["heard", "doctor", "last_visit"] = "heard"
-    held: bool = False  # nobody made clear whose this is: shown greyed, never printed, blocks signing
+    held: bool = False  # nobody made clear whose this is: shown greyed and never on the signed slip
     added: bool = False  # the first reading missed it; the coverage check put it here
     quiet: bool = False  # kept in the record, not printed on the paper others may read
 

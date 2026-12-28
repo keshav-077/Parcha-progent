@@ -2,6 +2,7 @@
 import type { Command, Spoken } from "./api";
 import { yes } from "./chime";
 import lines from "./voice-words.json";
+import { join, VoiceId } from "./voiceId";
 
 export type Clip = keyof typeof lines;
 export type EarState = "off" | "loading" | "ready" | "hearing" | "thinking" | "speaking";
@@ -17,6 +18,8 @@ interface Events {
   proven(): void;
   /** Do what a button would do, and report how it went. */
   act(d: Do): Promise<{ ok: boolean; why?: string; recording?: boolean }>;
+  /** Save what was typed: Scribe is about to sign. */
+  save(): Promise<void>;
   /** Something was changed on the server. */
   changed(): void;
   /** The exchange is over. `mine`: something was asked of Scribe. If not, what was said belongs to the visit. */
@@ -38,6 +41,11 @@ const IDLE_MS = 10 * 60 * 1000;
 const MIC = "microphone";
 const RECENT_MS = 4 * 60 * 1000; // a connection is kept ready this long after Scribe was last used
 const AGAIN_MS = 8000; // "Hey Scribe" a second time within this long is certain
+const READ_MS = 180000; // so long after the reading "Hey Scribe, sign it" can still sign, as on the server
+const NOT_SIGNED = "That did not sound like you, so nothing was signed. Say it again, or press Sign.";
+const DOCTOR_MS = 6000; // so long after "Hey Scribe" in the doctor's voice the same sentence is the doctor's
+const NOT_YOU = "I did not recognise your voice. Say “Hey Scribe” again, or tap the badge.";
+const STILL_PRIVATE = "Still private: that did not sound like your voice. Say it again, or press Continue.";
 const SILENCE = new ArrayBuffer(FRAME * 2);
 
 /** Raw sound: noise suppression silences quiet voices and cuts off the first sound of a word. */
@@ -133,6 +141,10 @@ export class Ears {
   private socket: WebSocket | null = null;
   private voice = new Voice();
   private recent: Int16Array[] = [];
+  private voiced: boolean[] = []; // which of them hold sound
+  private quietSince = 0; // the tick at which Scribe last stopped speaking
+  private unsigned = false; // the last yes was the patient's
+  private doctorAt = 0; // "Hey Scribe" was said in the doctor's voice, or the badge was tapped
   private kept: Int16Array[] = []; // since the wake word
   private sent = 0;
   private lead = 0;
@@ -155,6 +167,16 @@ export class Ears {
   private doubt = 0; // when it was heard but not confirmed
   private acting = 0;
   private lonely = false; // this server keeps no connections ready
+  readonly who = new VoiceId();
+  /** While the doctor teaches or tries their voice, "Hey Scribe" goes there and Scribe does not answer. */
+  lesson: { name(sound: Int16Array): void; frame(pcm: Int16Array, loud: boolean): void } | null = null;
+  private name: Int16Array | null = null; // the sound of the last "Hey Scribe"
+  private tick = 0;
+  private judging = false;
+  private soon = false; // the second listener agreed while the voice was still being compared
+  private refusedAt = 0;
+  private readAt = 0; // the prescription was read aloud and waits to be signed
+  private replied = false; // Scribe has spoken in this conversation: a new "Hey Scribe" in it counts for signing
   /** The visit Scribe is asking about after it ended. */
   reviewing = "";
   state: EarState = "off";
@@ -162,7 +184,7 @@ export class Ears {
 
   constructor(private events: Events) {}
 
-  private set(s: EarState) { if (this.state !== s) { this.state = s; this.events.state(s); } }
+  private set(s: EarState) { if (this.state !== s) { if (this.state === "speaking") { this.quietSince = this.tick; this.doctorAt = 0; } this.state = s; this.events.state(s); } }
   get talking() { return this.state === "hearing" || this.state === "thinking" || this.state === "speaking"; }
 
   async on(): Promise<void> {
@@ -201,10 +223,11 @@ export class Ears {
     const w = new Worker("/wake/worker.js");
     const settle = (note?: string) => { this.engineReady = true; if (this.state === "loading" && this.stream) this.set("ready"); if (note) this.events.note(note); };
     w.onmessage = (e) => {
-      if (typeof e.data === "number") this.wake(e.data);
-      else if (e.data === "sure") this.sure();
-      else if (e.data === "continue") { if (this.guarded) this.events.resume(); }
-      else if (e.data === "name") void this.askToContinue();
+      if (e.data?.name) this.name = e.data.name;
+      else if (typeof e.data === "number") void this.called_(e.data);
+      else if (e.data === "sure") { if (this.judging) this.soon = true; else if (Date.now() - this.refusedAt > 2000) this.sure(); }
+      else if (e.data === "continue") void this.mine(STILL_PRIVATE).then((ok) => { if (ok && this.guarded) this.events.resume(); });
+      else if (e.data === "name") void this.mine(STILL_PRIVATE).then((ok) => { if (ok) void this.askToContinue(); });
       else if (e.data !== "pong") settle(e.data === "failed" ? "This browser cannot hear “Hey Scribe” by itself. Tap the badge, then speak." : undefined);
     };
     w.onerror = () => settle("“Hey Scribe” could not be loaded. Tap the badge, then speak.");
@@ -221,7 +244,7 @@ export class Ears {
     this.hangUp();
     this.worker?.postMessage("reset");
     this.node = null; this.stream = null; this.context = null;
-    this.recent = []; this.kept = [];
+    this.recent = []; this.voiced = []; this.kept = [];
     this.events.level(0);
     this.events.dead(false);
     this.set("off");
@@ -231,12 +254,36 @@ export class Ears {
   guard(on: boolean): void {
     if (this.guarded === on) return;
     this.guarded = on;
-    if (on) { this.letGo(); this.hangUp(); this.voice.stop(); this.kept = []; this.recent = []; if (this.talking) this.set("ready"); }
+    if (on) { this.letGo(); this.hangUp(); this.voice.stop(); this.kept = []; this.recent = []; this.voiced = []; if (this.talking) this.set("ready"); }
     this.worker?.postMessage(on ? "private" : "open");
   }
 
   /** Another microphone was chosen. */
   async change(id: string): Promise<void> { chooseMic(id); if (this.state === "off") return; this.off(); await this.on(); }
+
+  /** Is it the voice that was taught? If not, nothing is sent and nothing happens; what was said stays in the visit. */
+  private async mine(note: string): Promise<boolean> {
+    if (await this.who.mine(this.name, Date.now() - this.readAt < READ_MS)) return true;
+    this.refusedAt = this.named = Date.now();
+    this.events.note(note);
+    return false;
+  }
+  /** This device heard "Hey Scribe". */
+  private async called_(ago: number): Promise<void> {
+    if (this.lesson) { if (this.name) this.lesson.name(this.name); return; }
+    if (this.guarded || this.judging) return;
+    const inside = this.inside; // it is listening already, and is called again: "Hey Scribe, sign it"
+    if (!inside && this.talking && this.toned && this.state !== "speaking" && !this.writing) return;
+    this.judging = true;
+    this.soon = false;
+    const at = this.tick, ok = await this.mine(NOT_YOU);
+    this.judging = false;
+    if (!ok || this.guarded) return;
+    this.doctorAt = Date.now();
+    if (inside) return;
+    this.wake(ago + this.tick - at);
+    if (this.soon) this.sure();
+  }
 
   /** The wake word, a tap on the badge, or "Hey Scribe" seen in the live words of a visit. Also interrupts Scribe. */
   wake(ago = 0, sure = false): void {
@@ -256,7 +303,31 @@ export class Ears {
     if (again) this.sure();
   }
   /** The transcript of the visit shows "Hey Scribe". The device has usually heard it a second before: then this is the same one. */
-  called(): void { if (Date.now() - this.named > AGAIN_MS) this.wake(15, true); }
+  called(): void {
+    if (this.lesson || Date.now() - this.named <= AGAIN_MS) return;
+    if (!this.who.on) return this.wake(15, true);
+    const at = this.tick;
+    this.named = Date.now();
+    void this.who.mineAmong(join(this.recent)).then((ok) => { if (ok) { this.wake(15 + this.tick - at, true); this.doctorAt = Date.now(); } else this.events.note(NOT_YOU); });
+  }
+
+  /** What was said last, without the pause after it. */
+  private lastWords(): Int16Array | null {
+    const from = Math.max(0, this.recent.length - (this.tick - this.quietSince));
+    let end = this.recent.length;
+    while (end > from && !this.voiced[end - 1]) end--;
+    let at = end;
+    for (let gap = 0; at > from && gap < 6; at--) gap = this.voiced[at - 1] ? 0 : gap + 1;
+    while (at < end && !this.voiced[at]) at++;
+    return end > at ? join(this.recent.slice(Math.max(0, at - 1), end + 1)) : null;
+  }
+  /** Before signing: what was typed is saved, and it was not clearly the patient who said it. */
+  private async mayNotSign(): Promise<boolean> {
+    const words = Date.now() - this.doctorAt < DOCTOR_MS ? null : this.lastWords();
+    const [other] = await Promise.all([this.who.another(words), this.events.save().catch(() => undefined)]);
+    this.unsigned = other;
+    return other;
+  }
 
   /** It was certainly "Hey Scribe". */
   private sure(): void {
@@ -266,6 +337,8 @@ export class Ears {
     this.tell("sure");
     this.events.proven();
   }
+  /** Scribe has asked or read something and waits. "Hey Scribe … sign it": the pause after the name already looks like the end, so the name is still listened for then. */
+  private get inside() { return this.replied && !this.writing && (this.state === "hearing" || this.state === "thinking"); }
   private get writing() { return this.reviewing !== "" && this.state === "thinking"; }
 
   /** Private, and only the name was said. Nothing is sent; sound is not even listened to while Scribe speaks, or it would answer itself. */
@@ -318,7 +391,7 @@ export class Ears {
 
   /** The visit has ended: Scribe says what is missing and offers to sign. */
   review(visit: string): boolean {
-    if (this.guarded || this.state !== "ready") return false;
+    if (this.guarded || this.lesson || this.state !== "ready") return false;
     this.began = 0;
     this.kept = [];
     this.reviewing = visit;
@@ -337,7 +410,7 @@ export class Ears {
     this.lead = this.kept.length;
     this.pause = this.spoken = this.quiet = this.sent = 0;
     if (how.review || how.sure === "1") { this.agree = 0; this.worker?.postMessage("reset"); }
-    this.toned = false;
+    this.toned = this.replied = false;
     this.used = Date.now();
     const d = this.events.desk();
     this.set(how.review ? "thinking" : "hearing");
@@ -363,12 +436,16 @@ export class Ears {
     const reply = (body: object) => { if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify(body)); };
     if (m.type === "heard") this.events.words({ action: m.action, patient: m.patient, heard: m.text });
     else if (m.type === "proven") { this.doubt = 0; this.tone(); this.events.proven(); }
-    else if ((m.type === "thinking" || m.type === "hearing") && this.state !== "speaking") this.set(m.type);
+    else if ((m.type === "thinking" || m.type === "hearing") && this.state !== "speaking") {
+      this.set(m.type);
+      if (this.unsigned && m.type === "hearing") { this.unsigned = false; this.events.note(NOT_SIGNED); } // now: a note from before is cleared when it listens again
+    }
     else if (m.type === "clip") await this.short(s, m.name, manner);
-    else if (m.type === "said") this.events.said(m.text);
+    else if (m.type === "said") { this.reads(m.text); this.events.said(m.text); }
     else if (m.type === "hush") this.voice.stop();
-    else if (m.type === "changed") this.events.changed();
-    else if (m.type === "read") { this.events.said(m.text); if (!mute) { this.set("speaking"); this.voice.read(m.text); } }
+    else if (m.type === "changed") { this.readAt = 0; this.events.changed(); }
+    else if (m.type === "read") { this.reads(m.text); this.events.said(m.text); if (!mute) { this.set("speaking"); this.voice.read(m.text); } }
+    else if (m.type === "whose") reply({ type: "did", id: m.id, ok: !(await this.mayNotSign()) });
     else if (m.type === "do") {
       if (["start", "next", "open", "home"].includes(m.action)) this.reviewing = ""; // moving on because the doctor said so
       this.acting++;
@@ -379,6 +456,7 @@ export class Ears {
       if (this.socket !== s) return;
       this.events.spoke();
       this.quiet = this.spoken = 0;
+      this.replied = true;
       if (m.asking || m.listen) this.set("hearing");
       reply({ type: "played", asking: m.asking });
     } else if (m.type === "end") {
@@ -391,10 +469,13 @@ export class Ears {
     }
   }
 
+  private reads(text: string): void { if (/sign it( anyway)?\W*$/i.test(text)) this.readAt = Date.now(); }
+
   /** One of the kept answers. When the doctor wants Scribe to speak less, a tone does for those that only confirm. */
   private async short(s: WebSocket, name: Clip, manner: string): Promise<void> {
     if (manner === "off" || (manner === "less" && name !== "again")) { if (name !== "moment") yes(); }
     else {
+      this.reads(lines[name].text);
       this.events.said(lines[name].text);
       this.set("speaking");
       this.voice.clip(name);
@@ -431,9 +512,13 @@ export class Ears {
     this.zeros = rms < 1e-5 ? this.zeros + 1 : 0;
     if (this.zeros === 60) this.events.dead(true);
     else if (!this.zeros) this.events.dead(false);
+    this.tick++;
+    this.lesson?.frame(pcm, loud);
+    if (this.recording && !this.guarded && this.state === "ready") this.who.listen(pcm, loud);
     this.recent.push(pcm);
-    if (this.recent.length > 40) this.recent.shift();
-    const listen = this.guarded ? this.state === "ready" : this.state === "ready" || this.state === "speaking" || this.agree > 0 || this.writing || (this.talking && !this.toned);
+    this.voiced.push(loud);
+    if (this.recent.length > 40) { this.recent.shift(); this.voiced.shift(); }
+    const listen = this.guarded ? this.state === "ready" : this.state === "ready" || this.state === "speaking" || this.agree > 0 || this.writing || (this.talking && !this.toned) || this.inside;
     if (listen) { this.agree--; this.worker?.postMessage(pcm.slice().buffer); }
     if (this.state === "ready") {
       if (!this.recording && !this.guarded && Date.now() - this.heardAt > IDLE_MS) { this.off(); this.events.note("Ten quiet minutes, so the microphone was turned off."); }

@@ -1,6 +1,6 @@
 """What the doctor should look at before signing. Deterministic: the same prescription always gives the same checks.
 
-"must" = blocks signing until fixed or confirmed. "look" = worth a glance. Kept short on purpose: a doctor
+"must" = said once before signing; the doctor may sign in spite of it. "look" = worth a glance. Kept short on purpose: a doctor
 who sees forty warnings reads none.
 """
 import hashlib
@@ -8,7 +8,7 @@ import json
 import re
 
 from app.rx import formulary, numbers
-from app.rx.build import food_in, unanswered
+from app.rx.build import NO_NAME, food_in, period_days, unanswered
 from app.rx.extract import Finding
 from app.rx.schema import Check, Choice, Line, Medicine, Rx
 from app.rx.translit import sounds_in
@@ -17,6 +17,8 @@ ALLERGY_GROUPS = {
     "penicillin": {"penicillin"}, "sulfa": {"sulfa"}, "sulpha": {"sulfa"}, "sulphonamide": {"sulfa"}, "nsaid": {"nsaid"},
     "painkiller": {"nsaid"}, "pain killer": {"nsaid"}, "cephalosporin": {"cephalosporin"}, "quinolone": {"quinolone"},
 }
+# Said first and always in full before signing. Everything else is only mentioned.
+DANGER = {"allergy", "allergy_rel", "pair", "condition", "max", "child", "next_patient", "wrong_slip"}
 RELATED = {"penicillin": ("cephalosporin", "can cross-react with penicillin allergy")}
 
 PAIRS = [  # (one side, other side, why). Class or generic name.
@@ -126,10 +128,21 @@ def _conflicts(rx: Rx, add) -> None:
         if " × " in c.text or " since " in c.text:
             groups.setdefault(re.split(r" × | since ", c.text)[0].strip().lower(), []).append(c)
     for name, same in groups.items():
-        if len(same) > 1:
-            when = [re.split(r" × | since ", c.text, maxsplit=1)[1] for c in same]
-            add("must", "two_answers", f"{name.capitalize()}: {' or '.join(when)}? Both were said", same[0].id, "", "|".join(when), [n for c in same for n in c.lines],
-                [Choice(label=w, drop=[o.id for o in same if o is not c]) for w, c in zip(when, same, strict=True)])
+        told: dict[str, list] = {}  # what was said about how long, without the rest of the line
+        for c in same:
+            told.setdefault(re.split(r" × | since ", c.text, maxsplit=1)[1].split(",")[0].strip(), []).append(c)
+        if len(told) > 1:
+            lines = [n for c in same for n in c.lines]
+            if len({period_days(w) is None for w in told}) > 1:  # "2 days" and "since Monday" can both be true: nothing is dropped
+                add("must", "two_answers", f"{name.capitalize()}: {' and since '.join(sorted(told, key=lambda w: period_days(w) is None))}. Do they fit together?", same[0].id, "", "|".join(told), lines)
+            else:
+                add("must", "two_answers", f"{name.capitalize()}: {' or '.join(told)}? Both were said", same[0].id, "", "|".join(told), lines,
+                    [Choice(label=w, drop=[o.id for o in same if o not in mine]) for w, mine in told.items()])
+    plain = {re.sub(r"\s*(\(| × | since |,).*", "", x.text).strip().lower(): x for x in [*rx.complaints, *rx.history] if not re.match(r"(?i)no\b", x.text)}
+    for x in [*rx.complaints, *rx.history]:
+        for part in re.split(r"(?i),\s*no\s+", re.sub(r"(?i)^no\s+", "", x.text)) if re.match(r"(?i)no\s", x.text) else ():
+            if (yes := plain.get(part.strip().lower())) is not None:  # "Diabetes" and "No diabetes" on one page
+                add("must", "yes_and_no", f"{yes.text}: yes or no? The page says both", yes.id, "", part, sorted({*yes.lines, *x.lines}), [Choice(label="They do not have it", drop=[yes.id])])
     sides: dict[str, dict[str, list]] = {}
     page = [*rx.complaints, *rx.findings, *rx.tests]
     if not any(re.search(r"\b(both|bilateral|b/l)\b", x.text, re.IGNORECASE) for x in page):
@@ -177,6 +190,9 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
                     add("must", "no_answer", f"“{words}” was asked about, but no answer was heard", x.id, name, words, x.lines, [Choice(label="They have it", keep=[x.id]), Choice(label="Leave it out", drop=[x.id])], False)
                     continue
                 add("must", "whose", f"“{words}”: whose is this? It was not clear", x.id, name if name != "medicines" else "name", words, x.lines, [Choice(label="This patient", keep=[x.id]), Choice(label="Not this patient", drop=[x.id])], False)
+    for x in rx.history:
+        if x.text.startswith(NO_NAME) and x.by == "heard" and not x.held:
+            add("must", "unknown_taken", f"{x.text}. Find out which one it was, or confirm that it is not known", x.id, "history", x.text, x.lines)
     for v in rx.vitals:
         if v.held:
             add("must", "whose", f"“{v.name} {v.value}”: whose is this? It was not clear", f"vital:{v.name}", "vitals", v.value, v.lines, [Choice(label="This patient", keep=[f"vital:{v.name}"]), Choice(label="Not this patient", drop=[f"vital:{v.name}"])], False)
@@ -355,6 +371,10 @@ def run(rx: Rx, lines: list[Line], findings: list[Finding], age: float | None, *
             continue  # already removed or rewritten by the doctor
         if rx.allergy_status == "none" and "allerg" in f.message.lower():
             continue  # it is recorded, in its own place on the sheet
+        if f.kind in ("not_said", "wrong") and re.search(r"(?i)\b(duplicat|repeat|listed twice|separate (item|entry|complaint)|same (symptom|complaint))", f.message) and item in rx.complaints:
+            continue  # it was said; two different answers are asked about above
+        if item is not None and re.search(r"(?i)\b(should be|belongs?|goes) (in|to|under)\b.*\b(history|denied|section|list|findings|complaints)\b", f.message):
+            continue  # where on the sheet it stands, not whether it is true
         if f.kind == "not_said" and re.match(r"(?i)no\b", item.text if hasattr(item, "text") else ""):
             continue  # how a denial was worded is not worth the doctor's time
         serious = f.kind in ("not_said", "wrong_person") or (f.kind == "wrong" and item in [*rx.medicines, *rx.allergies, *rx.tests])

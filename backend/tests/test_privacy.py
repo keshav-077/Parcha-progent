@@ -401,3 +401,29 @@ def test_a_real_call_is_found_even_after_other_words(text, action):
 def test_ordinary_words_after_its_name_do_not_stop_the_recording(text, stops):
     from app.audio import voice_pause
     assert (voice_pause.spot(text.split()) is not None) is stops
+
+
+# ---- the doctor forgot to finish --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text", ["Next patient, please.", "Thank you, doctor. Next patient please.", "Okay, send the next patient in.", "Call the next patient.", "अगला पेशेंट भेजिए।", "నెక్స్ట్ పేషెంట్ ని పంపండి.", "agla patient bhejo"])
+def test_the_next_patient_is_called_in(text):
+    assert commands.calls_next(text, True) is not None
+
+
+@pytest.mark.parametrize("text", ["Hello, I am the next patient.", "Are you the next patient?", "Give this to the next patient.", "Hey Scribe, next patient.", "The next patient is not here yet.", "Take the next tablet at night.", "Next week, please.", "Next."])
+def test_talk_about_the_next_patient_is_not_a_call(text):
+    assert commands.calls_next(text, True) is None
+
+
+def test_an_unfinished_sentence_is_not_yet_a_call():
+    assert commands.calls_next("Next patient", False) is None and commands.calls_next("Thanks. Next patient, please. Hello", False) == 1
+
+
+def test_the_page_is_asked_when_the_next_patient_is_called(doctor, talk):
+    llm.set_llm(Writer())
+    says = {8: [(1, "No fever.", True)], 20: [(2, "Next patient, please.", True)], 22: [(2, "Next patient, please.", True)], 24: [(3, "My knee hurts.", True)]}
+    v, _ws, _, seen = talk(says, 30, "next")
+    asked = [m for m in seen if m["type"] == "next"]
+    assert len(asked) == 1 and (asked[0]["turn"], asked[0]["words"]) == (2, 0) and SECOND <= asked[0]["cutoff_sample"] <= 2 * SECOND
+    assert doctor.see(v["id"])["state"] == "recording"  # only the doctor's answer, or none, ends it

@@ -5,6 +5,9 @@ and spellings), so a mismatch means the value really is not in what was said.
 """
 import re
 import unicodedata
+from itertools import pairwise
+
+from app.rx.translit import latin, skeleton
 
 EN = {
     "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
@@ -132,6 +135,24 @@ def numbers_in(text: str, *, lenient: bool = True) -> set[float]:
             found.add(1.0)
         if re.search(r"\bonce\b", joined):
             found.add(1.0)
+    return found
+
+
+# English numbers as the recogniser writes them in Indian letters: फोर्टी, ఫార్టీ. By their sound.
+_SOUND = {skeleton(s): w for s, w in {"van": "one", "thri": "three", "for": "four", "faiv": "five", "siks": "six", "sevan": "seven", "eit": "eight", "ten": "ten", "elevan": "eleven", "tvelv": "twelve",
+                                      "fiftin": "fifteen", "tventi": "twenty", "tharti": "thirty", "forti": "forty", "fifti": "fifty", "siksti": "sixty", "seventi": "seventy", "eiti": "eighty", "nainti": "ninety",
+                                      "handred": "hundred", "thausand": "thousand"}.items()}
+_PLAIN = {"tu": "two", "too": "two", "nain": "nine"}
+
+
+def figures(said: str) -> set[float]:
+    """Every number the doctor may have said, for checking a request against it: also "forty" in Indian letters, and "six fifty" for 650."""
+    words = [t if t.isascii() else _PLAIN.get(latin(t).lower()) or _SOUND.get(skeleton(t)) or t for t in tokens(said)]
+    found = numbers_in(said) | numbers_in(" ".join(words))
+    for i, (a, b) in enumerate(pairwise(words)):
+        if 0 < EN.get(a, 0) < 10 and EN.get(b, 0) >= 10:
+            more = EN.get(words[i + 2], 0) if i + 2 < len(words) and EN[b] >= 20 else 0
+            found |= {EN[a] * 100.0 + EN[b], EN[a] * 100.0 + EN[b] + (more if 0 < more < 10 else 0)}
     return found
 
 

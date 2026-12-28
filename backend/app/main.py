@@ -2,6 +2,7 @@
 import asyncio
 import csv
 import gzip
+import hashlib
 import io
 import logging
 from contextlib import asynccontextmanager
@@ -167,6 +168,7 @@ class PageIn(BaseModel):
 
 class SignIn(BaseModel):
     version: int
+    told: list[str] = Field(default_factory=list, max_length=200)
 
 
 # ---- clinic ---------------------------------------------------------------------------------
@@ -198,7 +200,8 @@ def me(clinic: str = Clinic):
         profile = unpack(db.get(Tenant, clinic).profile)
         # A clinic that already has visits does not need the tour.
         toured = bool(db.scalar(select(Event.id).where(Event.tenant_id == clinic, Event.type == "toured").limit(1)) or db.scalar(select(Visit.id).where(Visit.tenant_id == clinic).limit(1)))
-    return {"toured": toured, "profile": Profile(**profile).model_dump(), "email": auth.email_of(clinic), "languages": render.LANGUAGES}
+    # `id` names this clinic inside one browser (whose voiceprint is it?) and opens nothing.
+    return {"id": hashlib.sha256(f"browser:{clinic}".encode()).hexdigest()[:16], "toured": toured, "profile": Profile(**profile).model_dump(), "email": auth.email_of(clinic), "languages": render.LANGUAGES}
 
 
 @app.put("/v1/me")
@@ -482,7 +485,7 @@ def repeat_last(visit_id: str, clinic: str = Clinic):
 
 @app.post("/v1/visits/{visit_id}/sign")
 def sign(visit_id: str, body: SignIn, clinic: str = Clinic):
-    return act(clinic, visit_id, visits.sign, body.version)
+    return act(clinic, visit_id, visits.sign, body.version, body.told)
 
 
 @app.post("/v1/visits/{visit_id}/reopen")
@@ -553,15 +556,16 @@ if STATIC.is_dir():
         return gzip.compress(file.read_bytes(), 6)
 
     @app.get("/wake/{name}")
-    def wake_word(name: str, request: Request):
-        """The on-device wake word: 18 MB, sent at a third of that and kept by the browser."""
-        file = (STATIC / "wake" / name).resolve()
+    @app.get("/voice-id/{name}")
+    def on_device(name: str, request: Request):
+        """What runs on the device and is kept by the browser: the wake word (18 MB, sent at a third of that) and the voice comparison (43 MB, sent as 32)."""
+        file = (STATIC / request.url.path.split("/")[1] / name).resolve()
         if not file.is_file() or not file.is_relative_to(STATIC):
             return JSONResponse({"code": "NOT_FOUND", "message": "Not found."}, 404)
-        kind = {".js": "text/javascript", ".wasm": "application/wasm", ".txt": "text/plain"}.get(file.suffix, "application/octet-stream")
+        kind = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".txt": "text/plain"}.get(file.suffix, "application/octet-stream")
         # Scripts are asked for again each time, so an update never meets an old half. The two large files keep for a week.
-        kept = {"Cache-Control": "no-cache" if file.suffix == ".js" else "public, max-age=604800", "Vary": "Accept-Encoding"}
-        if "gzip" in request.headers.get("accept-encoding", ""):
+        kept = {"Cache-Control": "no-cache" if file.suffix in (".js", ".mjs") else "public, max-age=604800", "Vary": "Accept-Encoding"}
+        if "gzip" in request.headers.get("accept-encoding", "") and file.suffix != ".onnx":  # numbers do not get smaller
             return Response(squeezed(file, file.stat().st_mtime), media_type=kind, headers=kept | {"Content-Encoding": "gzip"})
         return FileResponse(file, media_type=kind, headers=kept)
 

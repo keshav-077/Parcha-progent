@@ -10,6 +10,8 @@ export interface Events {
   spoken(turn: number, words: number): void;
   /** It may have been such a request: nothing is sent until this is settled. */
   unsure(on: boolean): void;
+  /** "Next patient, please" was said while this visit is still recorded: nothing is sent until this is settled. */
+  another(on: boolean): void;
   liveOff(): void;
   /** A sentence could not be checked for a request for privacy. */
   deaf(): void;
@@ -55,7 +57,7 @@ export async function recover(visit: string): Promise<boolean> {
   }
   if (!(await spool.pending(visit)).length) return true;
   const none = () => undefined;
-  const r = new Recorder(visit, { text: none, spoken: none, unsure: none, liveOff: none, deaf: none, problem: none, online: none, level: none, stopped: none, silent: none });
+  const r = new Recorder(visit, { text: none, spoken: none, unsure: none, another: none, liveOff: none, deaf: none, problem: none, online: none, level: none, stopped: none, silent: none });
   r.connect();
   const ok = await r.flush(12000);
   r.dispose();
@@ -152,16 +154,18 @@ export class Recorder {
     return this.samples;
   }
 
-  private hold(at: Held): void {
+  private hold(at: Held, next = false): void {
+    if (this.held) return; // one question at a time
     this.held = at;
     try { localStorage.setItem(heldKey(this.session), JSON.stringify(at)); } catch { /* the pause on this page still works */ }
-    this.events.unsure(true);
+    (next ? this.events.another : this.events.unsure)(true);
   }
+  private settled(): void { this.events.unsure(false); this.events.another(false); }
 
   /** It was not a request: send what was kept back, in order, and carry on. */
   goOn(tell = true): void {
     if (!this.held) return;
-    this.events.unsure(false);
+    this.settled();
     this.chain = this.chain.then(async () => {
       this.held = null;
       try { localStorage.removeItem(heldKey(this.session)); } catch { /* nothing to remove */ }
@@ -176,7 +180,7 @@ export class Recorder {
     this.samples = Math.min(this.samples, end);
     if (this.held) {
       this.held = null;
-      this.events.unsure(false);
+      this.settled();
       try { localStorage.removeItem(heldKey(this.session)); } catch { /* nothing to remove */ }
     }
     return end;
@@ -255,8 +259,8 @@ export class Recorder {
       this.events.spoken(m.turn, m.words);
       await this.chain;
       await cut(this.session, m.epoch, m.cutoff_sample);
-    } else if (m.type === "hold") {
-      if (this.gate && this.grant?.epoch === m.epoch) this.hold({ epoch: m.epoch, cutoff: m.cutoff_sample });
+    } else if (m.type === "hold" || m.type === "next") {
+      if (this.gate && this.grant?.epoch === m.epoch) this.hold({ epoch: m.epoch, cutoff: m.cutoff_sample }, m.type === "next");
     } else if (m.type === "go_on") {
       this.goOn(false);
     } else if (m.type === "refused") {

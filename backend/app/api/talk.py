@@ -45,6 +45,7 @@ VISIT = "That sounded like the visit, so I did nothing. Say “Hey Scribe” whe
 WAIT_S = 6.0  # and this much more before saying that the service is busy
 SLOW_S = 3.5  # the model has not reacted to words the rules understand
 LONGEST_REPLY = 30  # words; the read-back may be longer
+WHOSE_S = 3.0  # for the page to compare a voice
 SAID_FIRST = ("start_visit", "next_patient", "finish_visit")  # confirmed when decided; if it then fails, Scribe says why
 ONLY_APP = "I can only help with the clinic app. Medical decisions are yours, doctor."
 BUSY = "The voice service is busy. You can say start, finish, next patient, or go private."
@@ -74,6 +75,8 @@ class Talk:
         self.tasks: set[asyncio.Task] = set()
         self.settled = asyncio.Event()
         self.live: LiveText | None = None
+        self.link = None  # the conversation with the voice model
+        self.ruled = -1  # the sentence that was carried out without asking the model
         self.waiting_for_more = False
         self.used = review  # an app action or fact stands behind what Scribe says
         self.replying = False
@@ -218,7 +221,7 @@ class Talk:
                 await self.send(type="hearing")
         elif self.among_people() and ear.spoken > (TALK_S if self.greeted else TALK_S + 4):
             await self.not_mine("the talk went on")
-        elif not self.asked_model and ear.spoken >= turns.LEAST and (ear.quiet >= EARLY_S or (self.word_at and time.monotonic() - self.word_at > NOISE_S)):
+        elif not self.asked_model and (ear.spoken >= turns.LEAST or (self.desk.signing and ear.starts)) and (ear.quiet >= EARLY_S or (self.word_at and time.monotonic() - self.word_at > NOISE_S)):
             await self.paused()
 
     async def paused(self) -> None:
@@ -226,6 +229,7 @@ class Talk:
         self.clock("pause")
         self.spawn(self.greet())
         self.spawn(self.at_once())
+        self.spawn(self.sign_now())
         self.pause_at = self.ear.starts if self.ear else 0
         self.sentence_no += 1
         self.spawn(self.nothing_came(self.sentence_no))
@@ -254,7 +258,27 @@ class Talk:
             if self.acted or self.used or self.over.is_set() or self.ear.starts != self.pause_at:
                 return
             if action and time.monotonic() - self.word_at > 0.25 and (action == "finish") == self.desk.recording:
+                if not await asyncio.to_thread(assistant.plainly, self.desk, action):
+                    return  # Scribe has to ask something, and the model has to hear the answer
                 return await self.by_rules()
+            await asyncio.sleep(0.06)
+
+    async def sign_now(self) -> None:
+        """"Sign it", and the yes to "Should I sign it?", are orders: no model has to understand them."""
+        if self.desk.recording or not self.desk.visit or not await self.still(PLAIN_S):
+            return
+        for _ in range(40):
+            if self.acted or self.replying or self.playing or self.over.is_set() or (self.ear and self.ear.starts != self.pause_at) or not getattr(self.link, "reads_words", False):
+                return
+            said = commands.signs(self.words()[self.mark :])
+            if (said == "sign" or (said and self.desk.signing)) and time.monotonic() - self.word_at > 0.25 and self.link.current():
+                self.ruled = self.sentence_no
+                log.info("scribe by rules answer=%s", said)
+                if said == "no":
+                    self.acted, self.desk.signing = True, False
+                    await self.clip("listening")
+                    return await self.end()
+                return await self.act(self.link, "rule", "sign", {})
             await asyncio.sleep(0.06)
 
     def asked(self) -> str:
@@ -377,7 +401,7 @@ class Talk:
         name = {"start": "start_visit", "next": "next_patient", "finish": "finish_visit", "private": "go_private"}[q["action"]]
         log.info("scribe by rules action=%s", name)
         result = await asyncio.to_thread(assistant.request, self.desk, name, q["patient"])
-        soon = "screen" in result and name in SAID_FIRST
+        soon = "screen" in result and name in SAID_FIRST and "say" not in result
         if soon:
             await self.clip(assistant.SILENT[name])
         if "screen" in result:
@@ -407,14 +431,27 @@ class Talk:
         self.desk.recording = bool(did.get("recording", self.desk.recording))
         return {"done": bool(did.get("ok")), **({"why": str(did["why"])[:200]} if did.get("why") else {})}
 
+    async def whose(self) -> bool:
+        """The page saves what was typed and compares the voice. False only if it is clearly not the doctor's; without an answer, signing goes on."""
+        self.count += 1
+        n, self.waiting[self.count] = self.count, asyncio.get_running_loop().create_future()
+        await self.send(type="whose", id=n)
+        try:
+            return (await asyncio.wait_for(self.waiting[n], WHOSE_S)).get("ok") is not False
+        except TimeoutError:
+            self.waiting.pop(n, None)
+            return True
+
     def on_message(self, message: dict) -> None:
         kind = message.get("type")
         if kind == "did" and (f := self.waiting.pop(message.get("id"), None)) and not f.done():
             f.set_result(message)
         elif kind == "played":
             self.playing = False
-            self.asked_model = False
-            self.sentence_no += 1
+            if message.get("clip") != "moment":  # after "One moment" the same sentence still waits for its answer
+                self.asked_model = False
+                self.sentence_no += 1
+            self.word_at = 0.0  # the old words say nothing about the answer that comes now
             if self.ear:
                 self.ear.reset()
             if self.over.is_set() or self.busy or self.waiting_for_more or self.replying:
@@ -477,6 +514,7 @@ class Talk:
                 hints = await asyncio.to_thread(assistant.hints, self.desk) if self.own_words else []
                 async with agent.connect(assistant.SYSTEM, assistant.TOOLS, name, hints) as link:
                     link.allowed = lambda: assistant.allowed(self.desk)
+                    self.link = link
                     await self.begun.wait()
                     manner = {"less": " Speak only to ask a question or report a problem."}.get(self.voice, "")
                     tongue = f" Speak {self.language} unless the doctor clearly uses another language." if self.language else ""
@@ -596,7 +634,10 @@ class Talk:
                 broken = False
             if kind == "call":
                 self.clock("decided")
-                if stale or not await self.still(assistant.patience(value[1], value[2])) or not link.current(value[0]):
+                quiet = await self.still(assistant.patience(value[1], value[2]))
+                if self.ruled == self.sentence_no:
+                    continue  # carried out already: what Scribe says about it is on its way
+                if stale or not quiet or not link.current(value[0]):
                     stale = True
                     link.drop()
                     log.info("scribe waited: the doctor went on speaking")
@@ -681,19 +722,19 @@ class Talk:
 
     async def sentence(self, said: str) -> None:
         """Scribe has stopped speaking."""
-        if self.desk.to_read is not None and await asyncio.to_thread(assistant.spoke, self.desk) and not re.search(r"[?？]\s*$", said.strip()):
-            await self.clip("sign")  # it was read, but the question was left out
+        if self.desk.to_read is not None and await asyncio.to_thread(assistant.spoke, self.desk) and not re.search(r"(?i)\bsign it( anyway)?\W*$", said.strip()):
+            await self.clip("sign")  # it was read, but the question is missing
         asking = bool(re.search(r"[?？]\s*$", said.strip())) or bool(self.desk.asked) or self.desk.to_read is not None
         if self.desk.to_read is not None and not await asyncio.to_thread(assistant.spoke, self.desk):
             await self.send(type="hush")
-            await self.aloud(assistant.read_exactly(self.desk) + " Sign it?")
+            await self.aloud(f"{assistant.read_exactly(self.desk)} {self.desk.question}")
         self.mark, self.model_heard, self.desk.heard, self.desk.actions = len(self.words()), "", "", 0
         self.tape.clear()
         self.desk.said, self.used = "", self.review
         if said.strip():
             self.answers += 1
             self.acted = False
-            asking = asking or self.desk.read >= 0
+            asking = asking or self.desk.signing
             await self.send(type="turn", asking=asking, listen=asking or not self.desk.recording)
         elif not self.spoken and not self.acted:
             await self.lost("the model said nothing")
@@ -734,27 +775,45 @@ class Talk:
                     break
                 await asyncio.sleep(0.03)
         self.note()
+        if name == "sign" and not await self.whose():
+            return await self.somebody_else(link)
         self.used = True
         self.clock("action")
         self.soon()
         result = await asyncio.to_thread(assistant.request, self.desk, name, args)
-        log.info("scribe action=%s ok=%s", name, "screen" in result or result.get("done", True))  # never what was said
+        log.info("scribe action=%s ok=%s %s", name, "screen" in result or result.get("done", True), result.pop("kind", ""))  # never what was said
+        asks = "say" in result  # not only done, but something to say about it: who is the new patient?
         if screen := result.pop("screen", None):
-            if name in SAID_FIRST:
+            if name in SAID_FIRST and not asks:
                 await self.clip(assistant.SILENT[name])  # at once, and before the microphone belongs to the visit
             outcome = await self.on_page(screen)
             result = {**result, **outcome} if name != "sign" else result
+            if screen["action"] == "home" and result.get("done"):
+                self.desk.visit, self.desk.asked, self.desk.signing = "", "", False
         if result.get("changed"):
             await self.send(type="changed")
-        if name in assistant.SILENT and result.get("done", True):
+        if name in assistant.SILENT and result.get("done", True) and not asks:
             if name not in SAID_FIRST:
                 await self.clip(assistant.SILENT[name])
             return await self.end()
         if result.pop("rewriting", False):
             self.spawn(self.once_rewritten(link))
         if name == "open_patient" and result.get("done"):
-            self.desk.asked, self.desk.read = "", -1
+            self.desk.asked, self.desk.signing = "", False
         await link.result(call_id, name, result)
+
+    async def somebody_else(self, link) -> None:
+        """The page is certain that the patient said it: nothing is signed or spoken, and the doctor's answer is still awaited."""
+        log.info("scribe did not sign: it was another voice")
+        if not getattr(link, "reads_words", False):
+            return await self.end("another voice")
+        link.accept()
+        await link.context("[APP] The last words were spoken by the patient, not by the doctor. They mean nothing for you.")
+        self.forget_the_name()
+        self.acted = False
+        self.calm()
+        await self.send(type="hearing")
+        self.rest(ANSWER_S)
 
     async def at_least(self) -> None:
         """Something was done and Scribe does not mention it: "All right"."""

@@ -83,7 +83,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
     state: (s) => { setEar(s); if (s === "hearing") setNote(""); }, words: setHeard, said: setReply, note: setNote, dead: setDead,
     level: (v) => { level.current = Math.max(v, level.current * 0.7); },
     proven: () => { setReply(""); visit.current?.hush(ears.current.since()); },
-    act: (d) => act.current(d), changed: () => changed.current(), over: (mine) => visit.current?.unhush(mine), spoke: () => visit.current?.spoke(),
+    act: (d) => act.current(d), changed: () => changed.current(), save: async () => { await visit.current?.save(); }, over: (mine) => visit.current?.unhush(mine), spoke: () => visit.current?.spoke(),
     resume: () => { yes(); visit.current?.resume(); },
     desk: () => ({ visit: place.current, recording: ears.current.recording, ...manner.current }),
   });
@@ -152,7 +152,13 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
     await post("/v1/logout").then(onOut).catch((e) => setError(e.message));
   }
   useEffect(() => { ears.current.recording = busy; }, [busy]);
-  useEffect(() => { place.current = open ?? ""; }, [open]);
+  useEffect(() => { place.current = open ?? ""; ears.current.who.forget(); }, [open]); // other voices are remembered for one visit only
+  const [check, setCheck] = useState(""); // whether Scribe answers only the doctor's voice
+  useEffect(() => {
+    const who = ears.current.who;
+    who.changed = () => setCheck(!who.taught ? "" : who.state);
+    who.use(me.id);
+  }, [me.id]);
   useEffect(() => { if (ears.current.reviewing && (busy || open !== ears.current.reviewing)) ears.current.leave(); }, [busy, open]); // no questions about the last patient in front of the next
   changed.current = () => { void refresh(); void visit.current?.reload(); void get<Me>("/v1/me").then(setMe).catch(() => undefined); };
   useEffect(() => { try { manner.current = { ...manner.current, ...JSON.parse(localStorage.getItem(MANNER) ?? "{}") }; } catch { /* the usual way */ } }, []);
@@ -184,7 +190,10 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
       if (d.action === "forget") return did(!!(await visit.current?.forget()), "There was nothing to delete.");
       if (d.action === "open") { setOpen(d.visit!); place.current = d.visit!; return did(true); }
       if (d.action === "print") { visit.current?.print(); return did(true); }
-      if (d.action === "home") { setOpen(null); place.current = ""; void refresh(); return did(true); }
+      if (d.action === "home") { // the form for a new patient. Nobody is recorded before it is known who they are
+        if (recording && !(await visit.current?.finish(less))) return did(false, "The last visit could not be finished yet.");
+        ears.current.recording = false; follow.current = null;
+        setOpen(null); place.current = ""; void refresh(); return did(true); }
       if (d.action === "register") { const a = document.createElement("a"); a.href = "/v1/day.csv"; a.download = ""; a.click(); return did(true); }
       if (d.action === "tour") { window.setTimeout(onTour, 1500); return did(true); }
       if (d.action === "copy" || d.action === "whatsapp") {
@@ -267,7 +276,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
       </aside>
 
       <main>
-        <Scribe state={ear} note={note} recording={busy} asleep={asleep} dead={dead} heard={heard} reply={reply} level={level} onMic={(id) => void ears.current.change(id)} onOn={() => hearing(true)} onOff={() => hearing(false)} onWake={() => ears.current.wake(0, true)} />
+        <Scribe state={ear} note={note} check={check} onTeach={() => setClinic(true)} recording={busy} asleep={asleep} dead={dead} heard={heard} reply={reply} level={level} onMic={(id) => void ears.current.change(id)} onOn={() => hearing(true)} onOff={() => hearing(false)} onWake={() => ears.current.wake(0, true)} />
         {error && <p className="note bad noprint" role="alert">{error}</p>}
         {open ? (
           <VisitView key={open} ref={visit} id={open} me={me} known={known} onBusy={setBusy} onChange={refresh} onNext={next}
@@ -283,7 +292,7 @@ function Desk({ opened, tour, onMe, onTour, onToured, onSwitch, onOut }: { opene
           <NewPatient first={!rows.length} spoken={heard?.action === "next" || heard?.action === "start" ? heard.patient : undefined} ears={ear !== "off"} onEars={() => hearing(true)} onAdded={(v: Visit) => { setOpen(v.id); void refresh(); }} />
         </>)}
       </main>
-      {clinic && <Clinic me={me} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={onSwitch} />}
+      {clinic && <Clinic me={me} ears={ears.current} busy={busy || asleep} onEars={() => hearing(true)} onSaved={setMe} onClose={() => setClinic(false)} onSwitch={onSwitch} />}
     </div>
     {tour && <tour.default onPlace={show} onDone={onToured} />}
     </>

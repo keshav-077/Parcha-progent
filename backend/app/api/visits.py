@@ -11,6 +11,7 @@ from app.db.core import add_revision, latest, new_id, pack, unpack
 from app.db.models import AudioFrame, Epoch, Event, Job, Patient, Tenant, Visit, ts
 from app.jobs import runner
 from app.rx import checks, cover
+from app.rx.build import DELICATE
 from app.rx.extract import Finding
 from app.rx.schema import Line, Rx
 from app.rx.work import drop_ahead, last_signed
@@ -284,24 +285,96 @@ def repeat_last(db: Session, visit: Visit) -> None:
     save(db, visit, visit.version, rx, page["ok"])
 
 
-def sign(db: Session, visit: Visit, version: int) -> None:
+NOTHING = {"NO_AUDIO": "The recording was too short, so the prescription is empty", "NO_SPEECH": "No speech was heard, so the prescription is empty"}
+
+
+def missing(patient: dict) -> list[str]:
+    return [label for label, gone in (("name", patient["name"].startswith("Walk-in")), ("age", patient.get("age") is None), ("sex", not patient.get("sex"))) if gone]
+
+
+def _on_slip(rx: Rx) -> Rx:
+    """What is signed and printed: nothing whose owner is unclear, and no medicine without a name."""
+    rx = rx.model_copy(deep=True)
+    for part in (*cover.LISTS, "allergies", "medicines"):
+        setattr(rx, part, [x for x in getattr(rx, part) if not x.held and (part != "medicines" or x.name.strip())])
+    rx.vitals = [v for v in rx.vitals if not v.held]
+    if rx.allergy_status == "known" and not rx.allergies:
+        rx.allergy_status = "not_asked"
+    return rx
+
+
+def left_out(check, rx: Rx) -> bool:
+    """While this is open, something the doctor may have said is not on the signed slip."""
+    return check.id.startswith("no_name:") or any(x.held and x.id == check.target for part in (*cover.LISTS, "allergies", "medicines") for x in getattr(rx, part))
+
+
+def _in_words(check, rx: Rx) -> str:
+    """An open question as a statement: it is said once, and signing does not wait for the answer. Others in the room may be listening."""
+    kind, item = check.id.split(":")[0], next((x for part in (*cover.LISTS, "allergies", "medicines") for x in getattr(rx, part) if x.id == check.target), None)
+    name = (getattr(item, "name", "") or getattr(item, "text", ""))[:60] if item else ""
+    if kind == "next_patient":
+        return "Another patient may have started to talk in this recording"
+    if kind == "wrong_slip":
+        return "Most of the talk does not seem to be about this patient"
+    if kind == "no_name":
+        return "One medicine has no name and will be left out"
+    delicate = DELICATE.search(f"{check.message} {name}")
+    if getattr(item, "held", False) and name:
+        return f"{'One thing' if delicate else name} was not clear and will be left out"
+    if delicate:
+        return "One open question is on the screen"
+    if name and kind in ("strength", "frequency", "duration"):
+        return f"{name} has no {({'strength': 'strength', 'frequency': 'timing', 'duration': 'number of days'})[kind]}"
+    return check.message.replace("ALLERGY: ", "allergy to ").replace("?", ".").strip(" .")
+
+
+def before_signing(db: Session, visit: Visit) -> list[dict]:
+    """What the doctor should have been told once before signing, the dangers first: [{"id", "text", "danger"}]."""
+    if visit.state == "failed":
+        return [{"id": "failed", "text": NOTHING.get(visit.error_code or "", "The prescription could not be written, so it is empty"), "danger": False}]
+    page = unpack(visit.page)
+    rx, out = Rx.model_validate(page["rx"]), []
+    for c in checks_for(db, visit, rx):
+        if c.level == "must" and (c.id not in page["ok"] or not c.can_confirm):
+            out.append({"id": c.id, "text": _in_words(c, rx), "danger": c.id.split(":")[0] in checks.DANGER})
+    if is_empty(rx):
+        out.append({"id": "empty", "text": "The prescription is empty", "danger": False})
+    if gone := missing(unpack(db.get(Patient, visit.patient_id).data)):
+        out.append({"id": "details", "text": f"The {', '.join(gone[:-1]) + ' and ' if len(gone) > 1 else ''}{gone[-1]} {'are' if len(gone) > 1 else 'is'} missing", "danger": False})
+    return sorted(out, key=lambda p: (not p["danger"], "will be left out" not in p["text"]))
+
+
+def is_empty(rx: Rx) -> bool:
+    return not any((rx.medicines, rx.tests, rx.advice, rx.diagnosis, rx.complaints, rx.follow_up.text))
+
+
+def warning(points: list[dict]) -> str:
+    """All of it in one message: every danger, two of the rest, and how many more there are."""
+    danger, rest = [list(dict.fromkeys(p["text"] for p in points if p["danger"] == d)) for d in (True, False)]
+    said = [*danger, *rest[:2], *([f"And {len(rest) - 2} more on the screen"] if len(rest) > 2 else [])]
+    return ("Careful: " if danger else "") + "".join(f"{t}. " for t in said).strip()
+
+
+def sign(db: Session, visit: Visit, version: int, told: set[str] | list[str] = ()) -> None:
+    """`told`: what the doctor was told and signs in spite of. Anything else that is open is answered with first, once."""
     if visit.state == "signed" and version == visit.version:
         return
-    if visit.state != "ready" or version != visit.version:
+    if visit.state not in ("ready", "failed") or version != visit.version:
         raise ApiError(409, "STALE", "The prescription changed. Read it once more, then sign.")
+    points = before_signing(db, visit)
+    if left := [p for p in points if p["id"] not in told]:
+        raise ApiError(409, "CHECKS", warning(left), checks=[p["id"] for p in left])
+    if visit.state == "failed":
+        by_hand(db, visit)
     page = unpack(visit.page)
     rx = Rx.model_validate(page["rx"])
-    if not (rx.medicines or rx.tests or rx.advice or rx.diagnosis or rx.complaints):
-        raise ApiError(409, "EMPTY", "The prescription is empty.")
     found = checks_for(db, visit, rx)
-    open_checks = [c for c in found if c.level == "must" and (c.id not in page["ok"] or not c.can_confirm)]
-    if open_checks:
-        raise ApiError(409, "CHECKS", f"{len(open_checks)} thing(s) still need you.", checks=[c.id for c in open_checks])
     clinic = unpack(db.get(Tenant, visit.tenant_id).profile)
     rev = add_revision(db, visit.id, "signed", {
-        "rx": rx.model_dump(), "clinic": clinic, "confirmed": [c.message for c in found if c.id in page["ok"]], "signed_at": ts()})
+        "rx": _on_slip(rx).model_dump(), "clinic": clinic, "confirmed": [c.message for c in found if c.id in page["ok"]],
+        "unanswered": [next((c.message for c in found if c.id == p["id"]), p["text"]) for p in points], "signed_at": ts()})
     visit.state, visit.signed_at = "signed", ts()
-    log(db, visit, "signed", number=rev.number, hash=rev.content_hash, confirmed=sum(c.id in page["ok"] for c in found))
+    log(db, visit, "signed", number=rev.number, hash=rev.content_hash, confirmed=sum(c.id in page["ok"] for c in found), unanswered=sorted({p["id"].split(":")[0] for p in points}))
 
 
 def remove(db: Session, visit: Visit) -> None:
@@ -362,4 +435,6 @@ def view(db: Session, visit: Visit) -> dict:
         out["has_audio"] = db.scalar(select(func.count()).select_from(AudioFrame).where(AudioFrame.visit_id == visit.id)) > 0
         rev = latest(db, visit.id, "signed")
         out["signed_number"] = rev.number if rev else 0
+        if visit.state == "signed" and rev:
+            out["rx"] = unpack(rev.payload)["rx"]  # as signed: without what was left out
     return out

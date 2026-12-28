@@ -477,3 +477,10 @@ def test_the_second_reading_tries_again_when_the_service_was_busy(doctor):
             return super().run(task, system, user, schema)
     v = doctor.typed(BusyOnce(extract=heard_talk().answers["extract"], add={"habits": [{"text": "Smokes 10 a day", "lines": [3, 4]}]}), TALK)
     assert v["second_look"] == "done" and v["added"] == 1 and {x["role"] for x in v["lines"]} == {"doctor", "patient"}
+
+
+@pytest.mark.parametrize(("new", "asks"), [("Hello,", False), ("Hello doctor, my feet are numb", True)])
+def test_only_calling_the_next_patient_leaves_nothing_to_ask(doctor, new, asks):
+    v = doctor.typed(Splitter(), f"Doctor: Dolo 650 thrice a day\nPatient: Thank you doctor\nDoctor: Next patient, please.\nNew: {new}")
+    assert [c["text"] for c in v["rx"]["complaints"]] == ["Fever"] and [x["left_out"] for x in v["lines"]][2:] == ["Next patient"] * 2
+    assert any(c["id"].startswith("next_patient") for c in v["checks"]) is asks

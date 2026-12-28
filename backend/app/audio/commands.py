@@ -64,6 +64,56 @@ def plain(text: str) -> str:
     return PLAIN.get(after_call(text).lower(), "") if called(text) is not None else ""
 
 
+# ---- "sign it" ----------------------------------------------------------------------------------
+
+SIGN = re.compile(r"(?i)\b(sign(ed|ature)?|santh?akam|dastakhat|sahi karo)\b|साइन|साईन|दस्तखत|हस्ताक्षर|సైన్|సంతకం|கையெழுத்து|சைன்|ಸೈನ್|ಸಹಿ|സൈൻ|ഒപ്പ്|সাইন|সই|স্বাক্ষর|સાઇન|સહી|ਸਾਈਨ")
+YES = re.compile(r"(?i)\b(yes|yeah|yep|yup|ya|sign(ed|ature)?( it)?|ok|okay|sure|correct|right|confirm|approved?|fine|perfect|proceed|go ahead|do it|done|haan?|han|ji|theek|thik|kar do|avunu|aunu|sare|cheyy?i|cheyy?andi|aama?m?|seri|sari|howdu|athe)\b|हाँ|हां|जी|ठीक|कर दो|साइन|साईन|దస్తఖత్|అవును|సరే|చేయి|చెయ్|సైన్|సంతకం|ஆமா|சரி|சைன்|ஹா|ಹೌದು|ಸರಿ|ಸೈನ್|അതെ|ശരി|സൈൻ|হ্যাঁ|ঠিক|সাইন|હા|સાઇન|ਹਾਂ|ਸਾਈਨ")
+NO = re.compile(r"(?i)\b(no|nope|not|don'?t|wait|stop|hold on|change|wrong|cancel|later|nahi+n?|mat|ruko|vaddu|voddu|kaadu|ledu|aagu|agandi|illa|venda|beda|che(yy?|se)oddu|cheyy?akandi)\b|नहीं|मत|रुको|వద్దు|ొద్దు|యకండి|కాదు|లేదు|ఆగు|வேண்டாம்|இல்லை|ಬೇಡ|ಇಲ್ಲ|വേണ്ട|না\b|નહીં|ਨਹੀਂ")
+# "No problem, sign it" is a yes, and so is "I said sign it, why is it not signed?".
+HARMLESS = re.compile(r"(?i)\bno (more )?(problems?|issues?|changes?|worries|questions?|need to (read|change|ask)( it)?( again)?)\b|\bnothing (else|more)( to change)?\b|\b(don'?t|do not) (worry|ask( me)?|read( it)?)( again)?\b|\b(is|was|it'?s|still)( it)? not (yet )?signed( yet)?\b|\bparvaledu\b|\bkoi baat nahi+n?\b|పర్వాలేదు|कोई बात नहीं")
+DO_NOT = re.compile(r"(?i)\b(do not|don'?t|never|not)\s+(\w+\s+){0,2}?(sign|do it)\b( it)?")
+AND_SO = re.compile(r"(?i)(it|the|this|that|now|please|just|doctor|sir|madam|prescription|slip|paper|page|anyway|go|ahead|do|and|put|my|for|me|then|so|i|said|to|on|am|is|all|karo|kar|kardo|kijiye|dijiye|dena|de|cheyyi|cheyi|chey|cheyyandi|cheyandi|chesey|cheseyyi|pettu|pettandi|pannu|pannunga|podunga|maadi|maadu|cheyyu|"
+                    r"करो|कर|करें|दो|दीजिए|कीजिए|इसे|इस|पर|चेयि|చెయ్యి|చేయి|చెయ్|చెయ్యండి|చేయండి|చేసేయ్|చేసేయండి|పెట్టు|పెట్టండి|దీన్ని|ఇట్|இட்|பண்ணு|பண்ணுங்க|செய்|போடு|போடுங்க|ಮಾಡಿ|ಮಾಡು|ಹಾಕಿ|ചെയ്യൂ|ചെയ്യു|করুন|করো|કરો|ਕਰੋ|इट)")
+
+
+def yes_or_no(text: str) -> str:
+    """"yes", "no" or "". If both were said, the last one counts: "wait... ok, sign it"."""
+    text = DO_NOT.sub(" NO ", HARMLESS.sub(" ", text.replace("’", "'")))
+    yes, no = (max((m.start() for m in pattern.finditer(text)), default=-1) for pattern in (YES, NO))
+    return "" if yes == no else "yes" if yes > no else "no"
+
+
+def signs(text: str) -> str:
+    """"sign", "yes" or "no" if nothing else was said: then there is nothing to understand, and no model is asked."""
+    text = DO_NOT.sub(" no ", HARMLESS.sub(" ", _strip_call(text).replace("’", "'")))
+    rest = NO.sub(" ", YES.sub(" ", SIGN.sub(" ", text)))
+    if not text.strip() or any(not AND_SO.fullmatch(t) for t in _tokens(rest)):
+        return ""
+    answer = yes_or_no(text)
+    return "sign" if answer == "yes" and SIGN.search(text) else answer
+
+
+# The doctor calls the next person in and has not finished this visit. Only a whole sentence that says nothing else:
+# "you are the next patient" and "give this to the next patient" are ordinary talk.
+CALLS = re.compile(r"(?i)\bnext (patient|person)\b|\bagl[ae] (patient|mareez|mariz)\b|\bta(r|ru)vata patient\b|अगल[ाे] (पेशेंट|मरीज़?|मरीज)|नेक्स्ट पेशेंट|(తర్వాత|తరువాత|నెక్స్ట్) (పేషెంట్|పేషంట్)|அடுத்த (பேஷண்ட்|நோயாளி)|ಮುಂದಿನ (ಪೇಷೆಂಟ್|ರೋಗಿ)")
+AROUND = re.compile(r"(?i)(ok|okay|alright|right|so|now|yes|the|please|send|call|bring|in|come|can|you|sir|madam|sister|nurse|ko|ni|bhejo|bhejiye|bulao|bulaiye|pampandi|pampu|pilavandi|rammanandi|"
+                    r"को|भेजो|भेजिए|भेज|दो|दीजिए|बुलाओ|बुलाइए|प्लीज़?|ని|ను|పంపండి|పంపించండి|పిలవండి|రమ్మనండి|ప్లీజ్|வாங்க|வரச்|சொல்லுங்க|ಕಳಿಸಿ|ಬನ್ನಿ)")
+
+
+def calls_next(text: str, done: bool) -> int | None:
+    """The word where "Next patient, please." begins, if somebody says just that to the room and not to Scribe."""
+    if voice_pause.addressed(text):
+        return None
+    words, start = text.split(), 0
+    for i, w in enumerate(words):
+        if (re.search(r"[.?!।]\W*$", w) and (done or i < len(words) - 1)) or (done and i == len(words) - 1):
+            sentence = " ".join(_tokens(" ".join(words[start : i + 1])))
+            if not w.rstrip("\"'”").endswith("?") and CALLS.search(sentence) and all(AROUND.fullmatch(t) for t in _tokens(CALLS.sub(" ", sentence))):
+                return start
+            start = i + 1
+    return None
+
+
 def _phone(text: str) -> tuple[str, str]:
     """(ten digits or "", the text without them)"""
     cue = re.search(rf"(?i)\b({PHONE_WORD})\b|{'|'.join(w for w in PHONE_WORD.split('|') if not w.isascii())}", text)

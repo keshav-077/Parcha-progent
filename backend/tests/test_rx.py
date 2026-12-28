@@ -591,3 +591,89 @@ def test_one_tablet_is_written_only_if_it_was_said(said, dose):
     assert rx.medicines[0].dose == dose
     rx, _, _ = draft({"medicines": [{"name": "Dolo", "dose": "2 tablets", "frequency": "BD", "lines": [1]}]}, ("A", said))
     assert rx.medicines[0].dose == "2 tablets"
+
+
+# ---- the edge case recordings of 28 December --------------------------------------------------
+
+
+@pytest.mark.parametrize("taken", [
+    {"name": "500", "note": "Takes one tablet 500, name not remembered"}, {"name": "", "strength": "500", "note": "Unknown tablet name"}, {"name": "tablet 500", "heard": "I took one tablet 500"},
+    {"name": "unknown tablet", "strength": "500", "note": "500 was said as strength"}])
+def test_a_tablet_nobody_could_name_is_settled_before_signing(taken):
+    rx, ln, _ = draft({"taking": [{"lines": [1], "change": "continue", **taken}]}, ("B", "I took one tablet 500. I don't remember its name or unit."), ("A", "I cannot identify that tablet. I need to check."))
+    assert [h.text for h in rx.history] == ["Medicine taken, name not known, “500” was said"]
+    c = next(c for c in checks.run(rx, ln, [], 35) if c.id.startswith("unknown_taken"))
+    assert c.level == "must" and c.can_confirm
+    rx.history[0].text = "Took Crocin 500 once"
+    assert not any("not known" in m for m in warn(rx, ln))
+
+
+def test_what_was_said_about_an_unnamed_tablet_is_kept():
+    rx, _, _ = draft({"taking": [{"name": "white tablet for BP", "note": "since 2 years", "lines": [1]}]}, ("B", "I take a white tablet for BP since 2 years"))
+    assert rx.history[0].text == "Medicine taken, name not known, since 2 years"
+    rx, _, _ = draft({"taking": [{"name": "white tablet for BP", "lines": [1]}]}, ("B", "I take a white tablet for BP"))
+    assert rx.history[0].text == "Medicine taken, name not known, white tablet for BP"
+
+
+def test_no_is_not_put_before_a_sentence_that_already_says_no():
+    said = ("A", "I have not measured blood pressure in this consultation."), ("A", "No fever.")
+    rx, _, _ = build(HeardVisit.model_validate({"denied": [{"text": "Blood pressure not measured", "lines": [1]}, {"text": "Fever", "lines": [2]}]}), lines(*said))
+    assert [c.text for c in rx.complaints] == ["No Fever"] or [c.text for c in rx.complaints] == ["No fever"]
+    assert [f.text for f in rx.findings] == ["Blood pressure not measured"]
+    rx, _, _ = build(HeardVisit.model_validate({"denied": [{"text": "Does not vomit", "lines": [1]}, {"text": "not dizzy", "lines": [2]}]}), lines(*said))
+    assert sorted(c.text for c in rx.complaints) == ["Does not vomit", "No dizzy"]
+
+
+def test_the_same_complaint_twice_is_one_line_and_one_question():
+    said = ("B", "Headache for two days."), ("C", "No, three days."), ("B", "It has been three days.")
+    rx, ln, _ = draft({"complaints": [{"text": "Headache", "since": s, "lines": [n]} for n, s in ((1, "2 days"), (2, "3 days"), (3, "3 days"))]}, *said)
+    assert [(c.text, c.lines) for c in rx.complaints] == [("Headache × 2 days", [1]), ("Headache × 3 days", [2, 3])]
+    again = Finding(kind="not_said", item=rx.complaints[1].id, message="This is a duplicate entry for the same complaint.", lines=[2])
+    asked = [c for c in checks.run(rx, ln, [again], 35) if c.level == "must"]
+    assert [c.message for c in asked] == ["Headache: 2 days or 3 days? Both were said"] and [x.label for x in asked[0].choices] == ["2 days", "3 days"]
+
+
+def test_a_start_day_is_a_fact_of_its_own():
+    ln = lines(("B", "Headache for 2 days."), ("B", "The pain began on Monday and gets worse when I bend."))
+    page = Rx(complaints=[Item(id="c1", text="Headache × 2 days, worse at night, worse when bending", lines=[1, 2])])
+    assert cover.uncovered([Node(text="Headache for 2 days, worse at night, began Monday, worse when bending", lines=[1, 2])], page, ln)
+    new, _ = cover.additions(Rx(complaints=[Item(id="c1", text="Headache since Monday", lines=[2])]), ln, page)
+    assert [c.text for c in new.complaints] == ["Headache since Monday"]
+    c = next(c for c in checks.run(cover.put(page, new), ln, [], 35) if c.id.startswith("two_answers"))
+    assert c.message == "Headache: 2 days and since Monday. Do they fit together?" and not c.choices and c.can_confirm  # nothing is dropped by one tap
+
+
+def test_the_same_day_again_is_still_a_repeat():
+    ln = lines(("B", "The headache began on Monday."))
+    page = Rx(complaints=[Item(id="c1", text="Headache since Monday", lines=[1])])
+    assert not cover.additions(Rx(complaints=[Item(id="c1", text="Head pain began Monday", lines=[1])]), ln, page)[0].complaints
+
+
+def test_one_answer_to_three_questions_is_one_answer():
+    heard = {"denied": [{"text": x, "lines": [1, 2]} for x in ("Fever", "Vomiting", "Chest pain")]}
+    asked = ("C", "Any fever, vomiting, or chest pain?")
+    assert [c.text for c in draft(heard, asked, ("B", "No vomiting."))[0].complaints] == ["No vomiting"]
+    for all_three in ("No.", "No, nothing.", "No fever, no vomiting, and no chest pain.", "No doctor."):
+        assert [c.text for c in draft(heard, asked, ("B", all_three))[0].complaints] == ["No fever, no vomiting, no chest pain"]
+
+
+def test_yes_and_no_for_the_same_illness_blocks_signing():
+    rx = Rx(complaints=[{"id": "c", "text": "No fever, no diabetes", "lines": [2]}], history=[{"id": "h", "text": "Diabetes", "lines": [2]}, {"id": "f", "text": "Father: Diabetes", "lines": [1]}])
+    asked = [c for c in checks.run(rx, [], [], 35) if c.id.startswith("yes_and_no")]
+    assert [(c.level, c.message, c.choices[0].drop) for c in asked] == [("must", "Diabetes: yes or no? The page says both", ["h"])]
+    rx.history = rx.history[1:]
+    assert not any("yes or no" in m for m in warn(rx))
+
+
+def test_a_corrected_value_does_not_come_back():
+    ln = lines(("B", "Headache for 2 days."), ("A", "2 days or 3 days?"), ("B", "Sorry, it has been 3 days."))
+    old = Rx(complaints=[Item(id="c1", text="Headache × 2 days", lines=[1])])
+    settled, unread = (Rx(complaints=[Item(id="c1", text="Headache × 3 days", lines=n)]) for n in ([1, 2, 3], [3]))
+    assert not cover.additions(old.model_copy(deep=True), ln, settled)[0].complaints
+    assert cover.additions(old, ln, unread)[0].complaints  # the draft never looked at that line: ask
+
+
+def test_where_a_true_fact_stands_is_not_a_question():
+    rx = Rx(history=[{"id": "h", "text": "Father: Diabetes"}])
+    assert not warn(rx, found=[Finding(kind="wrong_person", item="h", message="Father's diabetes belongs to family history, not patient history")], level="must")
+    assert warn(rx, found=[Finding(kind="wrong_person", item="h", message="The diabetes is the brother's, not the father's")], level="must")

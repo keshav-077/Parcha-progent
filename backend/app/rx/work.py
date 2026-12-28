@@ -8,7 +8,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 import numpy as np
 from sqlalchemy import delete
 
-from app.audio import journal
+from app.audio import commands, journal
 from app.config import SAMPLE_RATE
 from app.db.core import add_revision, latest, pack, transaction, unpack
 from app.db.models import Event, Patient, Revision, Tenant, Visit, ts
@@ -42,6 +42,10 @@ def describe(patient: dict) -> str:
     return ", ".join(x for x in (name, age, sex) if x) or "not given"
 
 
+def only_called(text: str) -> bool:
+    return commands.calls_next(text, True) == 0 or re.fullmatch(r"(?i)\W*(hello|hi|good (morning|afternoon|evening)|namaste|namaskaram|thank you|thanks)?( doctor| sir| madam)?\W*", text) is not None
+
+
 def write(lines: list[Line], patient: dict, last: Rx | None, part: dict | None = None) -> tuple[Rx, list[Line], list, dict]:
     """Lines -> prescription for one patient. Returns the page, every line with its marks, worries, and what is unresolved."""
     llm, about = get_llm("extract"), describe(patient)
@@ -63,7 +67,9 @@ def write(lines: list[Line], patient: dict, last: Rx | None, part: dict | None =
             if cut is None and strong:
                 question = {"from": maybe, "cut": False}
         if cut is not None:
-            chosen, heard, question = [x for x in lines if x.n < cut], None, {"from": cut, "cut": True}
+            chosen, heard = [x for x in lines if x.n < cut], None
+            # Only "Next patient, please" and a hello were recorded: nothing of another patient is here, so nothing to ask.
+            question = None if all(only_called(x.text) for x in lines if x.n >= cut) else {"from": cut, "cut": True}
     heard: HeardVisit = heard or extract.extract(llm, chosen, about)
     rx, marked, worries = build(heard, chosen, last, patient.get("sex", ""), patient.get("name", ""))
     kept = {x.n: x for x in marked}

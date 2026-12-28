@@ -61,6 +61,7 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
     await ws.accept()
     lock = asyncio.Lock()
     now = {"epoch": 0, "end": 0, "stopped": 0, "aside": False}
+    asked: set[tuple[int, int]] = set()  # "Next patient?" is asked once for each time it was said
 
     async def send(message: dict) -> None:
         async with lock:
@@ -72,6 +73,10 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
         await guard.words(turn, text, done)
         if now["stopped"] != now["epoch"]:
             await send({"type": "text", "turn": turn, "text": text, "done": done, "person": commands.overheard(text)})
+            word = commands.calls_next(text, done)
+            if word is not None and (now["epoch"], turn) not in asked and (said := guard.pause_for(turn, word)):
+                asked.add((now["epoch"], turn))
+                await send({"type": "next", "epoch": now["epoch"], "cutoff_sample": min(said.at, now["end"]), "turn": turn, "words": word})
 
     async def stop(said: Said, how: str) -> None:
         epoch = now["stopped"] = now["epoch"]
@@ -100,7 +105,7 @@ async def audio(ws: WebSocket, visit_id: str) -> None:
             if message["type"] == "websocket.disconnect":
                 break
             if (data := message.get("bytes")) is None:
-                if message.get("text") == "go_on":  # the doctor says it was not a request
+                if message.get("text") == "go_on":  # the doctor says it was not a request, or not the next patient
                     guard.held = None
                 elif message.get("text") in ("aside", "back"):  # the doctor talks to Scribe, which understands "go private" itself
                     now["aside"] = message["text"] == "aside"

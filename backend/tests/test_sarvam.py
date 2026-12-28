@@ -131,7 +131,7 @@ def test_the_medicines_are_read_word_for_word_without_the_model(monkeypatch):
         await link.result("c1", "read_back", {"done": True, "read_exactly": "Dolo 650, twice a day.", "next": "Read this aloud"})
     brain = Brain(call("read_back"))
     out, _, _ = run(brain, script, monkeypatch)
-    assert ("said", "Dolo 650, twice a day. Shall I sign it?") in out and len(brain.asked) == 1
+    assert ("said", "Dolo 650, twice a day. Should I sign it?") in out and len(brain.asked) == 1
 
 
 def test_only_fitting_actions_are_offered_and_in_the_right_form(doctor, monkeypatch):

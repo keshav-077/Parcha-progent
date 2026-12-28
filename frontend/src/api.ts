@@ -29,7 +29,7 @@ export interface Profile {
   doctor: string; degree: string; reg_no: string; clinic: string; address: string; phone: string; hours: string;
   capitals: boolean; print_patient_copy: boolean;
 }
-export interface Me { toured: boolean; profile: Profile; email: string | null; languages: Record<string, string> }
+export interface Me { id: string; toured: boolean; profile: Profile; email: string | null; languages: Record<string, string> }
 export interface Known { name: string; generic: string; strengths: string[] }
 export interface Copy {
   language: string; label: string; translated: boolean; words: Record<string, string>; message: string; follow_up: string; date: string;
@@ -38,7 +38,7 @@ export interface Copy {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
+  constructor(public status: number, public code: string, message: string, public checks: string[] = []) { super(message); }
 }
 
 /** During the tour the app is shown an example instead of asking the server. */
@@ -61,7 +61,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new ApiError(response.status, data.code ?? "ERROR", data.message ?? "Something went wrong. Please try again.");
+    throw new ApiError(response.status, data.code ?? "ERROR", data.message ?? "Something went wrong. Please try again.", data.checks);
   }
   return response.json();
 }

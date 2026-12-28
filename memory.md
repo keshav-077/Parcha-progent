@@ -300,3 +300,38 @@ Evidence: automated tests on SQLite and Postgres; benchmarks/evaluate.py and ben
 - `importScripts` shares its names with the engine: a variable called `run` in worker.js breaks it.
 - Browser tests: "Target crashed" can be the test's own time limit killing the browser. `window.say` waits until the clip has been played.
 - Not done: telling the doctor's voice from others.
+
+## 18. Whose "Hey Scribe" (28 December 2026)
+
+- Decision (user): the voice is checked at the calling word only; everything after it stays as it was. Signing by voice needs "Hey Scribe, sign it" after the reading, so it passes the same check. No tap.
+- Model: 3D-Speaker CAM++ zh_en advanced, on the device through onnxruntime-web, 0.1 s for one name. Best of six open models. The filter bank in `voice-id/worker.js` gives the same result as the reference (cosine 1.0000).
+- "The doctor or anybody?" is too hard for a short phrase: 41 to 61 % recognised with a fan at 1 % strangers. "The doctor or this patient?" is what a clinic needs: 90 to 94 %, 96 to 98 % with one repeat, patients let in 1 to 2 %.
+- Trap: a patient learned from "Hey Scribe" itself looks perfect in a test. In a visit the patient is known from ordinary talk, and the shared phrase makes every "Hey Scribe" a little like the doctor's. Hence the margin of 0.22.
+- Trap: single pieces of talk cannot say whose they are (alike voices reach 0.56 to the doctor). Pieces are grouped first, and the group is judged: below 0.6 certainly somebody else, up to 0.72 perhaps. In 1,542 simulated dialogues (886 of them Telugu, same sex) the doctor was taken for a patient in fewer than 1 in 1,000 at 0.6.
+- The doctor reads one passage when teaching, only so that groups can be compared with the doctor's ordinary talk.
+- "Scribe" alone is no calling word: "prescribe" and "describe" contain it.
+- Scribe never says its own name aloud (`TO_SIGN`): its microphone would hear it.
+- A refused "finish the visit" stays in the visit's words, and the privacy guard took it for "stop recording". Its prompts now name the app's own commands.
+- Limits: until somebody has talked for about 9 s only a floor protects (strangers 4 to 17 %); nearly identical voices, a recording or a cloned voice pass; all numbers are from recordings and computer voices, not from a clinic.
+
+## 19. After signing (29 December 2026)
+
+- Reported by the user: after signing, the next patient's recording began by itself. The log showed that nothing had been signed: signing was refused, then the model chose `start_visit` and the app recorded an unnamed new patient.
+- Rule now, in `assistant.request` and not left to the model: without details and with nobody waiting, "next patient" opens the form and Scribe asks for name, age and sex. Recording starts with the answer. "Start" on the empty form still works without details.
+- "Start" on a slip that was read aloud and not signed is most likely a misheard "sign it": it records nobody and says how to sign.
+- "Hey Scribe ... sign it" with a pause: the page stopped listening for the name in the pause, so the call was not counted (`Ears.inside`).
+- An answer given more than 2.5 s after the last words was cut after 0.2 s, because `word_at` was still that of the old sentence. "Meena Kumari, 28 years, female" had lost the age.
+- After "One moment" the limit for "nothing came" was cancelled, so a conversation could hang for two minutes.
+- With that listening fault gone, a patient who had not talked before could sign (score 0.53 to 0.57, floor 0.5). For 3 minutes after a reading the floor is 0.6, and a name whose sound cannot be compared signs nothing. A floor cannot be safe by itself: from saved measurements 1 to 15 % of strangers still pass 0.6 until the patient has talked.
+
+## 20. "Sign it" means sign it (29 December 2026)
+
+- Decision (user): Scribe does what the doctor says. If something is off, it is said once, in one message, with one question ("Should I sign it anyway?"). The next yes signs. No "Hey Scribe" is needed for that yes, and nothing refuses a signature: not an empty page, not an open question, not an allergy.
+- `visits.before_signing` lists what is off, for the voice and for the Sign button. `visits.sign(told=...)` answers with what was not told yet. `_told` in `assistant.py` keeps for 3 minutes what the doctor has heard; every medicine line counts by its text, so after a change only what is new is read.
+- Items whose owner is unclear and medicines without a name are left off the signed slip (`_on_slip`). Before, only the refusal kept them off the paper. The working page keeps them, so "Correct it" brings them back. A signed visit now shows the signed version.
+- "Sign it", "yes" and "no" are read by fixed rules (`commands.signs`), without the model: about 1.1 to 2.7 s from the words to the signature. The last word counts ("wait... ok, sign it").
+- The model alone never signs: it called `sign` for "follow up after one week". The doctor's own words must hold a yes.
+- Whose yes: `VoiceId.another`. Ignored only if clearly closer to the patient (0.05; 0.15 if that voice may be the doctor's own talk). 60 generated voices: doctor wrongly ignored at most 1.1 %, patient noticed 85 to 97 %. 113 real people saying "yes": 0.4 % and 98 %. Voices that are much alike: 76 % and less. Before the patient has talked about 9 s nothing can be compared, and the yes counts.
+- Traps: the model decides the same sentence a moment after the rule, and its old request then silenced the answer (`ruled`). The guard against invented medicines cut off the app's own allergy warning. A bare "Yes" is shorter than what counted as speech.
+- "Pan forty" written in Indian letters was "not heard: 40" (`numbers.figures`); "six fifty" is 650.
+- Never put a medicine, dose or illness into the instructions as an example: the model wrote the 500 of an example into another order.

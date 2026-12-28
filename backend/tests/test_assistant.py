@@ -55,6 +55,35 @@ def test_start_needs_no_details_and_takes_only_those_that_were_said(doctor):
     assert r["screen"] == {"action": "next", "patient": {"name": "Ravi Kumar"}} and r["unheard"] == ["age", "sex"]
 
 
+@pytest.mark.parametrize("name", ["start_visit", "next_patient"])
+def test_after_a_signed_slip_the_form_opens_and_nobody_is_recorded(doctor, name):
+    d = desk(doctor.sign(visit(doctor, DOLO, who=RAVI)))
+    r = ask(d, name, "next patient", **RAVI)  # the model repeats who is on the screen
+    assert r["screen"] == {"action": "home"} and r["say"] == assistant.WHO_IS_NEXT
+    d.visit = ""
+    r = ask(d, "next_patient", "Meena, 28, female", name="Meena", age=28, sex="F")
+    assert r["screen"] == {"action": "next", "patient": {"name": "Meena", "age": 28, "sex": "F"}}
+
+
+def test_who_is_waiting_already_is_called_in_without_a_question(doctor):
+    signed = doctor.sign(visit(doctor, DOLO, who=RAVI))
+    doctor.patient(name="Lakshmi Devi")
+    for name in ("start_visit", "next_patient"):
+        assert ask(desk(signed), name, "next patient")["screen"] == {"action": "next", "patient": {}}
+
+
+def test_sign_it_heard_as_start_it_records_nobody(doctor):
+    v, d, text = ready_to_sign(doctor)
+    d.said = text
+    assert assistant.spoke(d)
+    r = ask(d, "start_visit", "Hey Scribe, start it", **RAVI)
+    assert "screen" not in r and not r["done"] and "not signed" in r["why"].lower() and assistant.TO_SIGN in r["next"]
+    assert doctor.see(v["id"])["state"] == "ready"
+    assert ask(d, "sign", "yes")["done"]
+    v, d, text = ready_to_sign(doctor)
+    assert ask(d, "next_patient", "Hey Scribe, next patient")["screen"] == {"action": "home"}  # moving on is still possible
+
+
 @pytest.mark.parametrize("name", ["finish_visit", "go_private", "forget_last_minute", "sign", "read_back", "print_prescription", "change_prescription", "set_patient", "answer_question", "repeat_last_medicines"])
 def test_actions_without_a_patient_or_recording_are_refused(doctor, name):
     assert ask(desk(), name, "yes do it")["done"] is False
@@ -110,16 +139,22 @@ def test_the_doctor_can_skip_a_question(doctor):
     assert ask(d, "skip_question", "I don't know, leave it")["next"] == "Call read_back."
 
 
-def test_a_safety_warning_cannot_be_waved_through_by_voice(doctor):
+def test_a_yes_to_remove_or_keep_settles_nothing_and_is_not_asked_again(doctor):
     v = doctor.typed(Writer(extract={"speakers": [{"id": "Doctor", "role": "doctor"}, {"id": "Patient", "role": "patient"}], "allergies": [{"to": "Penicillin", "lines": [2]}],
                                      "medicines": [{"name": "Augmentin", "strength": "625", "frequency": "BD", "duration": "5 days", "lines": [1]}]}), "Doctor: Take Augmentin 625 twice a day for 5 days\nPatient: I am allergic to penicillin", **RAVI)
     d = desk(v)
     assert "ALLERGY" in assistant.review(d)[1]
     asked = d.asked
-    r = ask(d, "answer_question", "yes it is fine", answer="it is fine")
-    assert not r["done"] and asked not in doctor.see(v["id"])["ok"]
-    assert ask(d, "sign", "yes sign it")["done"] is False
+    r = ask(d, "answer_question", "yes", answer="yes")
+    assert not r["done"] and asked not in doctor.see(v["id"])["ok"] and r["next"] == "Call read_back."
     d.asked = asked
+    assert ask(d, "answer_question", "keep it", answer="keep it")["done"] and asked in doctor.see(v["id"])["ok"]
+
+
+def test_a_medicine_the_patient_is_allergic_to_is_removed_by_voice(doctor):
+    v = penicillin(doctor)
+    d = desk(v)
+    assistant.review(d)
     assert ask(d, "answer_question", "remove it", answer="remove it")["done"] and doctor.see(v["id"])["rx"]["medicines"] == []
 
 
@@ -132,6 +167,12 @@ def test_a_medicine_or_dose_nobody_said_never_gets_in(doctor, instruction, heard
     llm.set_llm(Writer(amend={"changes": [{"op": "add", "section": "medicines", "medicine": {"name": "Azithral", "strength": "500"}}]}))
     r = ask(desk(v), "change_prescription", heard, instruction=instruction)
     assert not r["done"] and "not heard" in r["why"] and len(doctor.see(v["id"])["rx"]["medicines"]) == 1
+
+
+@pytest.mark.parametrize(("said", "number"), [("पैन फोर्टी ऐड करो", 40), ("పాన్ ఫార్టీ యాడ్ చెయ్యి", 40), ("डोलो सिक्स फिफ्टी", 650), ("Dolo six fifty", 650), ("ఆగ్మెంటిన్ సిక్స్ ట్వంటీ ఫైవ్", 625), ("అజిత్రాల్ ఫైవ్ హండ్రెడ్", 500)])
+def test_numbers_said_in_english_and_written_in_indian_letters_are_heard(said, number):
+    assert not assistant._grounded(f"Add it, {number} mg", said, assistant.Rx())
+    assert assistant._grounded("Add it, 80 mg", said, assistant.Rx()) == "80"
 
 
 def test_a_change_that_was_said_is_made_and_spoken_back(doctor):
@@ -150,32 +191,147 @@ def ready_to_sign(doctor):
     return v, d, ask(d, "read_back", "read it")["read_exactly"]
 
 
-def test_signing_needs_the_medicines_read_aloud_and_then_a_clear_yes(doctor):
-    v, d, text = ready_to_sign(doctor)
-    assert text == "Dolo 650, twice a day after food, 3 days."
-    assert "not been read" in ask(d, "sign", "yes sign")["why"]  # asked for, but not spoken yet
-    d.said = "Dolo, twice a day. Sign it?"  # the strength was left out
-    assert not assistant.spoke(d) and "not been read" in ask(d, "sign", "yes")["why"]
-    d.said = "Dolo 650, twice a day after food, 3 days. Sign it?"
-    assert assistant.spoke(d)
-    for unclear in ("hmm", "no, wait", "yes but change the Dolo", "don't sign", "వద్దు", "रुको"):
-        assert ask(d, "sign", unclear)["done"] is False
-    assert ask(d, "sign", "హా, సైన్ చెయ్యి")["done"] and doctor.see(v["id"])["state"] == "signed"
+def penicillin(doctor):
+    return doctor.typed(Writer(extract={"speakers": [{"id": "Doctor", "role": "doctor"}, {"id": "Patient", "role": "patient"}], "allergies": [{"to": "Penicillin", "lines": [2]}],
+                                        "medicines": [{"name": "Augmentin", "strength": "625", "frequency": "BD", "duration": "5 days", "lines": [1]}]}),
+                        "Doctor: Take Augmentin 625 twice a day for 5 days\nPatient: I am allergic to penicillin", **RAVI)
 
 
-def test_a_change_after_the_reading_means_reading_again(doctor):
-    v, d, text = ready_to_sign(doctor)
-    d.said = text
-    assistant.spoke(d)
+def empty(doctor, **who):
+    v = doctor.patient(**(who or RAVI))
+    doctor.ok("POST", f"/v1/visits/{v['id']}/by-hand")
+    return doctor.see(v["id"])
+
+
+def silent(doctor):
+    """A visit in which nobody was heard."""
+    v = doctor.patient(**RAVI)
+    with core.transaction() as db:
+        row = visits.load(db, desk().tenant, v["id"], lock=True)
+        row.state, row.error_code = "failed", "NO_SPEECH"
+    return v
+
+
+CASES = {
+    "never read aloud": (lambda dr: visit(dr, DOLO, who=RAVI), "Dolo 650, twice a day after food, 3 days.", "Should I sign it?"),
+    "empty": (empty, "The prescription is empty.", "Should I sign it anyway?"),
+    "nobody was heard": (silent, "No speech was heard, so the prescription is empty.", "Should I sign it anyway?"),
+    "a small thing": (lambda dr: visit(dr, TELMA, who=RAVI), "Telma has no strength. Telma, 1 in the morning after food, 1 month.", "Should I sign it anyway?"),
+    "no name and no age": (lambda dr: empty(dr, name="Walk-in patient", age=None, sex="F"), "The prescription is empty. The name and age are missing.", "Should I sign it anyway?"),
+    "a danger": (penicillin, "Careful: allergy to Penicillin. Augmentin is Amoxicillin + Clavulanic acid. Augmentin 625, twice a day, 5 days.", "Should I sign it anyway?"),
+}
+
+
+@pytest.mark.parametrize("yes", ["yes", "sign it", "ok", "Hey Scribe, sign it", "హా, సైన్ చెయ్యి", "no problem, sign it", "wait... ok, sign it anyway"])
+@pytest.mark.parametrize("case", CASES)
+def test_one_message_one_question_and_then_the_doctor_is_obeyed(doctor, case, yes):
+    make, says, question = CASES[case]
+    v = make(doctor)
+    d = desk(v)
+    r = ask(d, "sign", "Hey Scribe, sign it")
+    assert not r["done"] and r["read_exactly"] == says and r["question"] == question
+    assert doctor.see(v["id"])["state"] != "signed"
+    assert ask(d, "sign", yes)["say"] == "Signed." and doctor.see(v["id"])["state"] == "signed"
+
+
+@pytest.mark.parametrize("no", ["no", "no, wait", "don't sign", "don't sign it yet", "sign it later", "వద్దు", "रुको", "సైన్ చేయొద్దు", "yes but wait"])
+def test_a_no_signs_nothing(doctor, no):
+    v = empty(doctor)
+    d = desk(v)
+    ask(d, "sign", "sign it")
+    assert ask(d, "sign", no)["done"] is False and doctor.see(v["id"])["state"] == "ready"
+
+
+@pytest.mark.parametrize("other", ["follow up after one week", "hmm", "how is the pain today?", "సాయంత్రం రండి"])
+def test_the_model_alone_never_signs(doctor, other):
+    v, d, _ = ready_to_sign(doctor)
+    assert ask(d, "sign", other)["done"] is False and doctor.see(v["id"])["state"] == "ready"
+
+
+def test_what_was_read_aloud_is_signed_without_a_question(doctor):
+    v, d, _ = ready_to_sign(doctor)
+    assert ask(d, "sign", "sign it")["say"] == "Signed." and doctor.see(v["id"])["state"] == "signed"
+    assert ask(d, "sign", "sign it")["say"] == "It is signed."
+
+
+def test_what_was_said_counts_in_the_next_conversation(doctor):
+    v, _, _ = ready_to_sign(doctor)
+    later = desk(v)
+    assert "just asked whether to sign" in assistant.situation(later)
+    assert ask(later, "sign", "Hey Scribe, sign it")["done"]
+
+
+def test_after_a_change_only_what_is_new_is_said(doctor):
+    v = visit(doctor, DOLO, who=RAVI)
+    d = desk(v)
+    ask(d, "sign", "sign it")
+    llm.set_llm(Writer(amend={"changes": [{"op": "add", "section": "medicines", "medicine": {"name": "Pan", "strength": "40", "frequency": "OD", "morning": 1, "duration": "5 days"}}]}))
+    d.to_read, d.signing = None, False
+    assert ask(d, "change_prescription", "add Pan 40 every morning for 5 days", instruction="add Pan 40 every morning for 5 days")["say"].startswith("Added Pan 40")
+    assert ask(d, "sign", "sign it")["done"]  # both have been said
+    v = visit(doctor, DOLO, who=RAVI)
+    d = desk(v)
+    ask(d, "sign", "sign it")
     now = doctor.see(v["id"])
-    assert doctor.save(now, advice=[{"id": "n1", "text": "Rest", "by": "doctor"}]).status_code == 200
-    assert "not been read" in ask(d, "sign", "yes")["why"]
+    assert doctor.save(now, medicines=[*now["rx"]["medicines"], {"id": "n1", "name": "Pan", "strength": "40", "frequency": "OD", "pattern": "1-0-0", "duration": "5 days", "by": "doctor"}]).status_code == 200
+    r = ask(d, "sign", "sign it")  # typed on the screen
+    assert "Pan 40" in r["read_exactly"] and "Dolo" not in r["read_exactly"]
 
+
+def test_many_open_things_are_one_message(doctor):
+    many = [{"name": n, "lines": [1]} for n in ("Telma", "Amlong", "Metformin")]
+    r = ask(desk(visit(doctor, *many, who=RAVI, text="Doctor: Take Telma, Amlong and Metformin\nPatient: no allergies")), "sign", "sign it")
+    assert "more on the screen" in r["read_exactly"] and r["read_exactly"].count(" has no ") == 2 and "?" not in r["read_exactly"]
+
+
+def test_sign_it_answers_whatever_scribe_was_asking(doctor):
+    v = visit(doctor, DOLO)
+    d = desk(v)
+    assert "name, age and sex" in assistant.review(d)[1]
+    r = ask(d, "sign", "just sign it")
+    assert r["read_exactly"].startswith("Dolo 650") and "missing" not in r["read_exactly"]  # that was asked a moment ago
+    assert ask(d, "sign", "yes")["done"] and doctor.see(v["id"])["patient"]["age"] is None
+
+
+@pytest.mark.parametrize("wrong", ["start_visit", "change_prescription", "read_back", "answer_question", "skip_question"])
+def test_sign_it_is_an_order_even_if_the_model_makes_something_else_of_it(doctor, wrong):
+    v, d, _ = ready_to_sign(doctor)
+    assert ask(d, wrong, "Hey Scribe, sign it")["say"] == "Signed." and doctor.see(v["id"])["state"] == "signed"
+
+
+def test_sign_and_print_prints_after_the_yes(doctor):
+    d = desk(empty(doctor))
+    assert "screen" not in ask(d, "sign", "sign and print", print=True)
+    assert ask(d, "sign", "yes")["screen"] == {"action": "print"}
+
+
+def test_what_is_unclear_is_not_on_the_signed_slip(doctor):
+    v = visit(doctor, DOLO, who=RAVI)
+    held = {**v["rx"]["medicines"][0], "id": "x1", "name": "Azithral", "strength": "500", "held": True}
+    nameless = {**v["rx"]["medicines"][0], "id": "x2", "name": "", "strength": "", "heard": ""}
+    assert doctor.save(v, medicines=[*v["rx"]["medicines"], held, nameless]).status_code == 200
+    d = desk(v)
+    r = ask(d, "sign", "sign it")
+    assert "One medicine has no name and will be left out" in r["read_exactly"]
+    assert ask(d, "sign", "yes")["done"]
+    assert [m["name"] for m in doctor.see(v["id"])["rx"]["medicines"]] == ["Dolo"]
+    paper = str([doctor.ok("GET", f"/v1/visits/{v['id']}/{x}") for x in ("copy?lang=en", "note", "fhir")])
+    assert "Dolo" in paper and "Azithral" not in paper
+    with core.transaction() as db:
+        assert core.unpack(visits.latest(db, v["id"], "signed").payload)["unanswered"]
+    doctor.ok("POST", f"/v1/visits/{v['id']}/reopen")
+    assert len(doctor.see(v["id"])["rx"]["medicines"]) == 3  # nothing is lost: it is still a question
+
+
+def test_scribe_never_says_its_own_name_aloud():
+    """Its microphone would hear it, and that must not count as a call."""
+    assert "scribe" not in assistant.TO_SIGN.lower()
 
 def test_if_scribe_does_not_read_it_word_for_word_the_computer_does(doctor):
     _, d, text = ready_to_sign(doctor)
     d.said = "Shall I sign?"
-    assert not assistant.spoke(d) and assistant.read_exactly(d) == text and ask(d, "sign", "yes")["done"]
+    assert not assistant.spoke(d) and assistant.read_exactly(d) == text
+    assert ask(d, "sign", "yes")["done"]
 
 
 # ---- facts, and what is never said ---------------------------------------------------------------------
@@ -237,7 +393,7 @@ def model(*events):
             pass
 
         async def hear(self, pcm):
-            pass
+            seen.extend(["speech"] * (pcm[0] == 1))
 
         async def flush(self):
             seen.append("flush")
@@ -290,6 +446,59 @@ class Ear:
         return self.speaking and not was
 
 
+def listener(late=()):
+    """Like Sarvam: it brings the words itself and reads aloud what it is given. `late`: what the model decides by itself, meanwhile."""
+    connect, seen = model()
+
+    @asynccontextmanager
+    async def words(system, tools, *_):
+        async with connect(system, tools) as link:
+            says = asyncio.Queue()
+            for event in late:
+                asyncio.get_running_loop().call_later(0.5, says.put_nowait, event)
+
+            async def result(call_id, name, body):
+                seen.append((name, body))
+                await says.put(("said", f"{body['read_exactly']} {body['question']}" if "read_exactly" in body else body["say"]))
+                await says.put(("turn", None))
+
+            async def events():
+                while True:
+                    yield await says.get()
+            link.reads_words, link.result, link.events = True, result, events
+            link.current = lambda call_id="": not call_id  # once it is carried out, its own request is an old one
+            yield link
+    return words, seen
+
+
+def test_sign_it_and_the_yes_need_no_model(doctor, monkeypatch):
+    v = empty(doctor)
+    connect, seen = listener()
+    out = converse(doctor, monkeypatch, "Hey Scribe, sign it", connect, f"visit={v['id']}&sure=1", sound=[0, 1, 1, 1, 1, *[0] * 12], more=3)
+    assert ("sign") in [x[0] for x in seen if isinstance(x, tuple)] and "empty" in next(x[1]["read_exactly"] for x in seen if isinstance(x, tuple))
+    assert "whose" in kinds(out) and doctor.see(v["id"])["state"] == "ready"
+    connect, seen = listener()  # it was asked a moment ago
+    converse(doctor, monkeypatch, "Hey Scribe, sign it", connect, f"visit={v['id']}&sure=1", sound=[0, 1, 1, 1, 1, *[0] * 12], more=3)
+    assert doctor.see(v["id"])["state"] == "signed"
+
+
+def test_the_question_is_heard_although_the_model_decided_too(doctor, monkeypatch):
+    v = penicillin(doctor)
+    connect, _ = listener([("call", ("m1", "sign", {}))])
+    out = converse(doctor, monkeypatch, "Hey Scribe, sign it", connect, f"visit={v['id']}&sure=1", sound=[0, 1, 1, 1, 1, *[0, 0.1] * 14], more=3)
+    said = [m["text"] for m in out if m["type"] == "said"]
+    assert len(said) == 1 and said[0].startswith("Careful: allergy to Penicillin. Augmentin is Amoxicillin") and said[0].endswith("Should I sign it anyway?")
+
+
+def test_the_patients_yes_signs_nothing_and_nothing_is_said(doctor, monkeypatch):
+    """EC08"""
+    v, _, _ = ready_to_sign(doctor)
+    connect, seen = listener()
+    out = converse(doctor, monkeypatch, "Yes, sign it.", connect, f"visit={v['id']}&sure=1", page=lambda m: {"ok": m["type"] != "whose"}, sound=[0, 1, 1, 1, 1, *[0] * 12], more=1)
+    assert "whose" in kinds(out) and doctor.see(v["id"])["state"] == "ready"
+    assert not {"said", "clip", "read"} & set(kinds(out)) and any("spoken by the patient" in str(x) for x in seen)
+
+
 def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok": True}, sound=(), more=0.3):
     """`sound`: 1 a tenth of a second of speech, 0 of quiet, a fraction: that many seconds pass."""
     monkeypatch.setattr(talk.turns, "Ear", Ear)
@@ -321,7 +530,7 @@ def converse(doctor, monkeypatch, words, connect, query="", page=lambda m: {"ok"
                 continue
             m = json.loads(m["text"])
             out.append(m)
-            if m["type"] == "do":
+            if m["type"] in ("do", "whose"):
                 ws.send_text(json.dumps({"type": "did", "id": m["id"], **page(m)}))
             if m["type"] == "turn":
                 ws.send_text(json.dumps({"type": "played", "asking": m["asking"]}))
@@ -339,6 +548,15 @@ def test_a_request_in_any_words_is_carried_out_by_the_page(doctor, monkeypatch):
     connect, _seen = model(("call", ("1", "start_visit", {})))
     out = converse(doctor, monkeypatch, "Hey Scribe, begin, I don't have his details", connect)
     assert [m["action"] for m in out if m["type"] == "do"] == ["start"] and kinds(out) == ["clip", "do", "end"] and out[-3]["name"] == "listening"
+
+
+def test_scribe_asks_who_the_new_patient_is_and_waits_for_the_answer(doctor, monkeypatch):
+    connect, seen = model(1.2, ("call", ("1", "next_patient", {})), ("said", assistant.WHO_IS_NEXT), ("audio", b"\0\0"), ("turn", None),
+                          0.3, ("words", (2, "Meena, 28, female", True)), ("call", ("2", "next_patient", {"name": "Meena", "age": 28, "sex": "F"})))
+    out = converse(doctor, monkeypatch, "Hey Scribe, next patient", connect, sound=(*ON, *OFF, *OFF, 0.5), more=3.0)
+    assert [(m["action"], m.get("patient")) for m in out if m["type"] == "do"] == [("home", None), ("next", {"name": "Meena", "age": 28, "sex": "F"})]
+    assert [m["name"] for m in out if m["type"] == "clip"] == ["listening"] and next(m for m in out if m["type"] == "turn")["asking"]
+    assert next(x for x in seen if x[0] == "next_patient")[1]["done"]
 
 
 def test_without_hey_scribe_nothing_is_done_and_nothing_is_said(doctor, monkeypatch):
@@ -490,7 +708,7 @@ def test_a_warning_is_explained_but_delicate_words_are_not_read_out(doctor):
     v = doctor.typed(Writer(extract={"speakers": [{"id": "Doctor", "role": "doctor"}, {"id": "Patient", "role": "patient"}], "allergies": [{"to": "Penicillin", "lines": [2]}],
                                      "medicines": [{"name": "Augmentin", "strength": "625", "frequency": "BD", "duration": "5 days", "lines": [1]}]}), "Doctor: Take Augmentin 625 twice a day for 5 days\nPatient: I have HIV and I am allergic to penicillin", **RAVI)
     r = ask(desk(v), "explain", "why can't I sign?")
-    assert "allergic" in r["why"] and "was_said" not in r and "removed by voice" in r["choices"]
+    assert "allergic" in r["why"] and "was_said" not in r and "remove it, or keep it" in r["choices"]
 
 
 @pytest.mark.parametrize(("name", "args", "seconds"), [("go_private", {}, 0.35), ("start_visit", {}, 0.9), ("change_prescription", {"instruction": "add Dolo"}, 2.2),
@@ -509,8 +727,9 @@ def test_a_medicine_added_without_strength_is_asked_about_at_once(doctor):
 def test_the_dose_is_read_aloud_too(doctor):
     v = visit(doctor, {"name": "Ascoril", "form": "syrup", "dose": "5 ml", "frequency": "TDS", "duration": "5 days", "lines": [1]}, who=RAVI, text="Doctor: Take Ascoril syrup 5 ml three times a day for 5 days\nPatient: no allergies")
     rx = assistant.Rx.model_validate(v["rx"])
-    assert "5 ml" in assistant.reading(rx)
-    assert not assistant.was_read(rx, "Ascoril syrup, three times a day") and assistant.was_read(rx, "Ascoril syrup, 5 ml, three times a day, for five days")
+    text = " ".join(assistant.reading(rx))
+    assert "5 ml" in text
+    assert not assistant.was_read(rx, text, "Ascoril syrup, three times a day") and assistant.was_read(rx, text, "Ascoril syrup, 5 ml, three times a day, for five days")
 
 
 def test_a_conversation_needs_a_clinic(doctor):
@@ -589,6 +808,17 @@ def test_a_sound_without_words_does_not_leave_it_hanging(doctor, monkeypatch):
     monkeypatch.setattr(talk, "UNPROVEN_S", 9)
     out = converse(doctor, monkeypatch, "", model(5.0)[0], "recording=1&sure=1", sound=(*ON, *OFF, *OFF, 0.8))
     assert last(out)["type"] == "end" and "do" not in kinds(out)
+
+
+def test_an_answer_given_later_is_heard_to_its_end(doctor, monkeypatch):
+    """The last word is seconds old when the answer begins. That is no reason to cut it off: "Meena, 28, female" had lost the age."""
+    monkeypatch.setattr(talk, "NOISE_S", 0.6)
+    monkeypatch.setattr(talk, "MOMENT_S", 0.4)  # nothing answers: "One moment", and then it must end by itself
+    monkeypatch.setattr(talk, "NOTHING_S", 1.2)
+    connect, seen = model(0.3, ("call", ("1", "look_up", {"what": "today"})), ("said", "Who is it?"), ("audio", b"\0\0"), ("turn", None), 5.0)
+    converse(doctor, monkeypatch, "Hey Scribe, who is waiting", connect, sound=(*ON, *OFF, 1.5, *[1] * 15, 0.3, *OFF), more=2.0)
+    ends = [i for i, x in enumerate(seen) if x == "flush"]
+    assert len(ends) == 2 and seen[ends[0] : ends[1]].count("speech") == 15
 
 
 def test_the_timer_of_one_sentence_does_not_end_the_next(doctor, monkeypatch):

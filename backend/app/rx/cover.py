@@ -10,6 +10,7 @@ silently: the doctor confirms that one thing.
 import re
 
 from app.rx import numbers
+from app.rx.build import period_days
 from app.rx.extract import Finding, Node
 from app.rx.schema import HeardItem, HeardVisit, Item, Line, Rx
 
@@ -34,6 +35,14 @@ def stems(text: str) -> set[str]:
     for other, usual in SAME:
         text = other.sub(usual, text)
     return {w[:5] for w in re.findall(r"[a-z]{3,}", text) if w not in EMPTY} | {f"{float(n):g}" for n in re.findall(r"\d+(?:\.\d+)?", text)}
+
+
+DAYS = {"monda", "tuesd", "wedne", "thurs", "frida", "satur", "sunda", "yeste", "janua", "febru", "march", "april", "june", "july", "augus", "septe", "octob", "novem", "decem"}  # as `stems` cuts them
+
+
+def _exact(words: set[str]) -> set[str]:
+    """Days, dates and numbers. Each is a fact of its own: "since Monday" is not said by "for 2 days"."""
+    return {w for w in words if w[0].isdigit() or w in DAYS}
 
 
 def _denies(text: str) -> bool:
@@ -63,7 +72,7 @@ def uncovered(nodes: list[Node], rx: Rx, lines: list[Line], about: str = "") -> 
     texts, out = [*_texts(rx), about], []
     for n in nodes:
         words, page = stems(n.text), set().union(*(stems(t) for t in texts if _kin(t) == _kin(n.text)))
-        if words and not (n.lines and set(n.lines) <= left_out) and len(words & page) < 0.75 * len(words):
+        if words and not (n.lines and set(n.lines) <= left_out) and (len(words & page) < 0.75 * len(words) or _exact(words) - page):
             out.append(n)
     return out[:40]
 
@@ -117,12 +126,23 @@ def _there(text: str, texts: list[str]) -> bool:
     return not words or any(_alike(t, text) and words <= stems(t) for t in texts)
 
 
+def _settled(x, part: list) -> bool:
+    """"Two days", "sorry, three": the draft read the same lines and kept the corrected value. The old one does not come back."""
+    def parts(text: str) -> tuple[str, int | None]:
+        name, _, when = text.partition(" × ")
+        return name.strip().lower(), period_days(when.split(",")[0]) if when else None
+    name, days = parts(x.text)
+    return days is not None and any(parts(y.text)[0] == name and parts(y.text)[1] not in (None, days) and set(x.lines) < set(y.lines) for y in part)
+
+
 def _again(x, part: list) -> bool:
     """The same words told once more: it leans on the same lines, and half of it is already there."""
     words = {w[:4] for w in stems(x.text) if not w[0].isdigit()}
     figures = {w for w in stems(x.text) if w[0].isdigit()}
     for y in part:
         old = stems(y.text)
+        if _exact(stems(x.text)) - old:
+            continue
         if set(x.lines) & set(y.lines) and _alike(x.text, y.text) and figures <= old and 2 * len(words & {w[:4] for w in old}) >= len(words):
             return True
     return False
@@ -149,7 +169,7 @@ def additions(extra: Rx, lines: list[Line], *pages: Rx) -> tuple[Rx, list[Findin
                 if not kept:
                     continue
                 x = x.model_copy(update={"text": "No " + ", no ".join(kept)})
-            if _there(x.text, have) or any(_again(x, getattr(p, name)) for p in pages):
+            if _there(x.text, have) or any(_again(x, getattr(p, name)) or _settled(x, getattr(p, name)) for p in pages):
                 continue
             if x.held or not _supported(x.text, x.lines, name, by_n, solo):
                 doubt(x.text, x.lines)

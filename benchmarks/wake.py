@@ -16,7 +16,7 @@ PLAY = """async () => {
   await new Promise((ok, no) => { w.onmessage = (e) => e.data === 'ready' ? ok() : no(e.data); w.onerror = (e) => no(e.message); });
   let at = 0;
   let caught;
-  w.onmessage = (e) => e.data === 'pong' ? caught() : (e.data === 'sure' ? sure : out).push(at / 16000);
+  w.onmessage = (e) => e.data === 'pong' ? caught() : e.data?.name ? 0 : (e.data === 'sure' ? sure : out).push(at / 16000);
   const began = performance.now(), last = Math.min(x.length, LIMIT);
   for (at = 0; at + 1600 <= last; at += 1600) {
     w.postMessage(x.slice(at, at + 1600).buffer);

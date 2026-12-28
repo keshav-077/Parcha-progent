@@ -8,6 +8,8 @@ interface Props {
   onStart: () => void; onPause: () => void; onFinish: (next: boolean) => void; onUpload: (f: File) => void; onText: (t: string) => void;
   /** Somebody asked for privacy. Otherwise the recording was only interrupted. */
   secret: boolean;
+  /** "Next patient, please" was heard. */
+  another: boolean; onAnother: (yes: boolean) => void;
   unsure: boolean; byVoice: boolean; onAnswer: (yes: boolean) => void; onForget: (seconds: number) => Promise<number>; onAgreed: () => void;
   guarded: boolean; onMicOff: () => void; onHand: () => void; onSample: (name: string) => void; ahead: React.ReactNode;
 }
@@ -101,12 +103,15 @@ export default function Talk(p: Props) {
       {p.unsure && <div className="ask" role="alertdialog" aria-label="Go private?">
         <p><b>Go private?</b> It sounded like someone may not want this recorded. Nothing is being sent while you decide. No answer means yes.</p>
         <button className="ink" onClick={() => p.onAnswer(true)} autoFocus>Go private</button><button onClick={() => p.onAnswer(false)}>No, keep listening</button></div>}
+      {p.another && <div className="ask" role="alertdialog" aria-label="Next patient?">
+        <p><b>Next patient?</b> {visit.patient.name}’s visit is still open. What is said now stays on this device until you answer. No answer stops the recording.</p>
+        <button className="ink" onClick={() => p.onAnother(true)} autoFocus>Finish, call next</button><button onClick={() => p.onAnother(false)}>No, same patient</button></div>}
       {p.silent && micOn && <p className="note" role="alert">I cannot hear anything. Check that the microphone is not muted and that the right one is selected in the browser.</p>}
       {!p.online && micOn && <p className="note">No internet. The recording is being kept safely on this device and will be sent when it returns.</p>}
       <div className="bar">
         <div className="meter" role="status">
           <span className="pulse" style={{ transform: `scale(${1 + Math.min(1, p.level * 7)})` }} aria-hidden="true" />
-          <b>{clock(p.seconds)}</b> <span>{p.unsure ? "Waiting for you" : "Listening"}</span>
+          <b>{clock(p.seconds)}</b> <span>{p.unsure || p.another ? "Waiting for you" : "Listening"}</span>
         </div>
         <button className="hush" onClick={p.onPause}><MicOff size={18} /> Private <kbd>Alt P</kbd></button>
         <button onClick={() => p.onFinish(true)} disabled={p.busy}>Finish, call next</button>

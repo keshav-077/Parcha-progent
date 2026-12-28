@@ -1,4 +1,5 @@
 // Hears "Hey Scribe" on this device. Sound comes in; when the word is heard, a number goes out: how long ago it began; nothing here can reach the network with sound.
+// Just before that, {name}: the sound of "Hey Scribe" alone, for the page to compare the voice (voiceId.ts).
 // Engine: sherpa-onnx keyword spotting (Apache-2.0), model zh-en 3M (2025-12-20). See NOTICE.txt.
 let kws, open, whole, answer, secret = false; // private mode: whole hears "Hey Scribe, continue"; answer only "continue", after Scribe has asked
 self.Module = {
@@ -27,6 +28,16 @@ self.Module = {
 // Every listener gets the sound brought to the same loudness, so a quiet microphone works too.
 const EVERY = 4, LIFE = 26; // tenths of a second
 let levels = [], recent = [], since = 99, ears = [], second = 0; // second: tenths of a second left for another listener to agree
+let last = []; // the last seconds as they came
+/** The engine says when each sound was spoken. The "S" of Scribe is always there; "Hey" may be clipped. */
+function cut(ear, r) {
+  const ago = 0.8 + (ear.age - 1) * 0.1, s = r.timestamps?.[r.tokens?.indexOf("S")], b = r.timestamps?.at(-1); // a listener starts with 0.4 s of silence and 0.4 s of sound
+  if (s === undefined || b === undefined) return postMessage({ name: new Int16Array(0) }); // unknown: the last one must not be judged again
+  const all = new Int16Array(last.length * 1600);
+  last.forEach((x, i) => all.set(x, i * 1600));
+  const at = (t) => Math.max(0, Math.min(all.length, all.length - Math.round((ago - t) * 16000)));
+  postMessage({ name: all.slice(at(s - 0.38), at(b + 0.16)) });
+}
 const drop = () => { ears.forEach((e) => e.stream.free()); ears = []; second = 0; };
 // Private mode. Leaving it by mistake would record what must not be recorded, so it takes either the whole phrase in one breath,
 // or the name, heard by two listeners, then Scribe's own "Still private. Say continue", and then that word.
@@ -83,6 +94,7 @@ self.onmessage = (e) => {
   let sum = 0;
   for (let i = 0; i < pcm.length; i++) { x[i] = pcm[i] / 32768; sum += x[i] * x[i]; }
   const rms = Math.sqrt(sum / x.length);
+  last = [...last.slice(-29), pcm];
   levels = [...levels.slice(-59), rms];
   recent = [...recent.slice(-3), x];
   tape = secret ? [...tape.slice(-24), x] : [];
@@ -102,8 +114,10 @@ self.onmessage = (e) => {
   for (const ear of [...ears]) {
     while (kws.isReady(ear.stream)) {
       kws.decode(ear.stream);
-      if (!kws.getResult(ear.stream).keyword) continue;
+      const result = kws.getResult(ear.stream);
+      if (!result.keyword) continue;
       since = 0;
+      if (!asked && !second && !left) cut(ear, result);
       if (asked) { got = true; ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
       if (secret) { named(); ears = ears.filter((x) => x !== ear); ear.stream.free(); break; }
       if (second) { postMessage("sure"); return drop(); } // two listeners that began at different moments heard it

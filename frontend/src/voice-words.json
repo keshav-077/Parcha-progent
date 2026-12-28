@@ -24,12 +24,12 @@
   "s": 0.96
  },
  "sign": {
-  "text": "Shall I sign it, doctor?",
-  "s": 1.35
+  "text": "Should I sign it?",
+  "s": 1.04
  },
  "help": {
-  "text": "You can say: start, add a medicine, or sign it.",
-  "s": 3.5
+  "text": "You can say: start, add a medicine, or read it.",
+  "s": 4.39
  },
  "held": {
   "text": "Still private. Say continue when you are ready.",

@@ -17,7 +17,7 @@ from app.rx.schema import (
 
 NOBODY = re.compile(r"\b(one|a|some|this|that|the) report\b|\breport (has |have )?(come|aa?y[ai]|vachindi|vochindi)|एक रिपोर्ट|रिपोर्ट आ|ఒక రిపోర్ట్|రిపోర్ట్ వచ్చింది", re.IGNORECASE)
 SOMEBODY = re.compile(r"\b(madam|sir's|her|his|your|patient's|this patient|aap|inka|inki|unka|mee|meeru)\b|आप|इनक|मैडम|మేడమ్|మీ |ఈమె|ఈయన", re.IGNORECASE)
-DESCRIBES = {"the", "that", "this", "same", "one", "a", "an", "it", "his", "her", "your", "my", "old", "new", "earlier", "previous", "usual", "regular", "daily", "morning", "night", "small", "big", "little", "white", "yellow", "red", "pink", "blue", "green", "round", "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "medicine", "medicines", "medication", "syrup", "injection", "pill", "pills", "drug", "drugs", "goli", "dawai", "dawa", "mandu", "mathirai", "for", "of", "bp", "sugar", "thyroid", "pressure", "heart", "pain", "fever", "cold", "cough", "gas", "stomach"}
+DESCRIBES = {"the", "that", "this", "same", "one", "a", "an", "it", "his", "her", "your", "my", "old", "new", "earlier", "previous", "usual", "regular", "daily", "morning", "night", "small", "big", "little", "unknown", "unidentified", "unnamed", "some", "white", "yellow", "red", "pink", "blue", "green", "round", "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "medicine", "medicines", "medication", "syrup", "injection", "pill", "pills", "drug", "drugs", "goli", "dawai", "dawa", "mandu", "mathirai", "for", "of", "bp", "sugar", "thyroid", "pressure", "heart", "pain", "fever", "cold", "cough", "gas", "stomach"}
 
 
 def small(text: str) -> str:
@@ -26,8 +26,23 @@ def small(text: str) -> str:
 
 
 def nameless(name: str) -> bool:
-    """"the white tablet for BP" describes a medicine; it does not name one."""
-    return all(w in DESCRIBES for w in re.findall(r"[^\W_]+", name.lower())) and not formulary.lookup(name)
+    """"the white tablet for BP" describes a medicine; it does not name one. Nor does "500"."""
+    return all(w in DESCRIBES or re.fullmatch(r"\d+(mg|mcg|ml|g)?|mg|mcg|ml|g", w) for w in re.findall(r"[^\W_]+", name.lower())) and not formulary.lookup(name)
+
+
+NO_NAME = "Medicine taken, name not known"
+SAYS_NOTHING = re.compile(r"(?i)\b(name|unit|unknown|unidentified|not known|remember\w*|recall|identif\w*|strength|dose)\b")
+TOOK = {"take", "takes", "took", "taken", "taking", "had", "patient", "currently", "stopped", "a", "once"}
+
+
+def unnamed(med: Medicine) -> str:
+    """A medicine nobody could name. Only what was said about it, and no claim that it is taken regularly."""
+    details = [f"“{med.strength}” was said"] if med.strength else []
+    for part in re.split(r"\s*[,;.]\s*", med.note):
+        words = re.findall(r"[^\W_]+", part.lower())
+        if not SAYS_NOTHING.search(part) and any(not (w.isdigit() or w in TOOK or w in WORDS or w in ("tablet", "tablets", "medicine", "pill", "of", "one")) for w in words):
+            details.append(part)
+    return ", ".join([NO_NAME if med.action != "stop" else "Medicine stopped, name not known", *details])
 
 
 MORNING = re.compile(
@@ -86,6 +101,21 @@ def since(text: str, said: str) -> str:
         return f"{text} × {when}"
     start = re.match(r"(?i)(this |yesterday|morning|night$|evening|last|birth|childhood|mon|tue|wed|thu|fri|sat|sun)", when)
     return f"{text} since {when}" if start or told else f"{text}, {when}"
+
+
+ALREADY_NO = re.compile(r"(?i)\b(not|never|without|cannot)\b|n't\b")
+NOT_DONE = re.compile(r"(?i)\b(not|never|without|n't)\b.{0,20}\b(measur|check|record|test|examin|done|taken)|n't.{0,20}\b(measur|check|record|test|examin|done|taken)")
+
+
+def only_another(symptom: str, said: list[Line]) -> bool:
+    """"Any fever, vomiting or chest pain?" "No vomiting." answers one of the three. The others stay unanswered."""
+    def about(text: str) -> set[str]:
+        return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower())}
+    asked = set().union(*(about(x.text) for x in said if x.text.rstrip().endswith("?")))
+    told = [x.text for x in said if not x.text.rstrip().endswith("?")]
+    named = set().union(*(about(t) for t in told)) & asked
+    this = about(symptom)
+    return bool(told and named and this & asked and not this & set().union(*(about(t) for t in told)) and all(re.match(r"(?i)\W*no\b(?!\W*$)", t) and len(t.split()) <= 6 for t in told))
 
 
 def ordered(text: str, condition: str) -> str:
@@ -157,7 +187,9 @@ PILL = re.compile(r"(?i)\b(tab|cap|pill|goli|gooli|maatra|matra|mathirai|billa)|
 
 def medicine(m: HeardMedicine, mid: str, lines: list[int], said: str) -> Medicine:
     if nameless(m.name):
-        m = m.model_copy(update={"name": "", "note": m.note or m.name or m.heard[:80]})
+        number = re.search(r"\d+(?:\.\d+)?\s*(?:mg|mcg|ml|g)?\b", m.name)  # "tablet 500": the number is all that is known
+        described = m.name if re.search(r"[^\W\d_]", m.name) else ""
+        m = m.model_copy(update={"name": "", "strength": m.strength or (number.group() if number else ""), "note": m.note or described or m.heard[:80]})
     match = formulary.lookup(m.name)
     name = re.sub(r"\s+", " ", m.name).strip()
     strength = m.strength.strip()
@@ -246,6 +278,8 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
     def answered(item) -> bool:
         """"No asthma" needs somebody's answer, not only the doctor's question."""
         said = [by_n[n] for n in item.lines if n in by_n]
+        if not solo and only_another(item.text, said):
+            return False
         return solo or not said or any(x.role not in ("doctor", "unknown") or not x.text.rstrip().endswith("?") and x.role != "doctor" for x in said)
 
     def nid(prefix: str) -> str:
@@ -259,7 +293,17 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
             text = text[:1].upper() + text[1:] if text[:2].islower() else text
             if text and used is not None:
                 out.append(Item(id=nid(prefix), text=text[:600], lines=used[:40], held=held(x) or (prefix in "ch" and not solo and unanswered(used, list(by_n.values())))))
-        return out
+        return once(out)
+
+    def once(found: list[Item]) -> list[Item]:
+        """The same words again are the same fact: one line, resting on every place it was said."""
+        out: dict[str, Item] = {}
+        for x in found:
+            if (same := out.get(x.text.lower())) is None:
+                out[x.text.lower()] = x
+            else:
+                same.lines, same.held = sorted({*same.lines, *x.lines})[:40], same.held and x.held
+        return list(out.values())
 
     rx = Rx(language=heard.patient_language[:2].lower() or "en")
     def complaint(x) -> str:
@@ -274,18 +318,24 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
 
     rx.complaints = items(heard.complaints, "c", complaint)
     denied = [(x, src(x)) for x in heard.denied if answered(x)]
-    denied = [(re.sub(r"(?i)^(no|denies)\s+", "", x.text).strip(), used) for x, used in denied if used is not None and x.text.strip()]
+    denied = [(re.sub(r"(?i)^(no|not|denies)\s+", "", x.text).strip(), used) for x, used in denied if used is not None and x.text.strip()]
+    negative = [x for x in denied if ALREADY_NO.search(x[0])]  # "Blood pressure not measured" says no by itself
+    denied = [x for x in denied if x not in negative]
     if denied:
         rx.complaints.append(Item(
             id=nid("c"), text="No " + ", no ".join(small(t) for t, _ in denied)[:590],
             lines=sorted({n for _, used in denied for n in used})[:40], quiet=len(denied) > 6))
+    rx.complaints += [Item(id=nid("c"), text=t[:1].upper() + t[1:600], lines=used[:40]) for t, used in negative if not NOT_DONE.search(t)]
     rx.history = items(heard.conditions, "h", lambda x: f"{x.text} ({x.since})" if x.since else x.text)
     for m in heard.taking:
         if (used := src(m)) is not None and not re.match(r"(?i)\W*(no|none|nil)\b", m.name) and (m.name.strip() or m.note.strip() or m.heard.strip()):
             med = medicine(m, "x", used, " ".join(by_n[n].text for n in used))
             word = "Stopped" if med.action == "stop" else "Taking"
             detail = " ".join(x for x in (med.name, med.strength) if x)
-            rx.history.append(Item(id=nid("h"), text=f"{word} {detail or 'a medicine (name not known)'}" + (f", {note}" if (note := re.sub(r"(?i)^(stopped|taking|currently taking)\s*", "", m.note.strip())) else ""), lines=used[:40], held=held(m)))
+            if not med.name.strip():
+                rx.history.append(Item(id=nid("h"), text=unnamed(med)[:600], lines=used[:40], held=held(m)))
+                continue
+            rx.history.append(Item(id=nid("h"), text=f"{word} {detail}" + (f", {note}" if (note := re.sub(r"(?i)^(stopped|taking|currently taking)\s*", "", m.note.strip())) else ""), lines=used[:40], held=held(m)))
     habits = [x.model_copy(update={"quiet": True}) for x in items(heard.habits, "h")]
     rx.history = [x.model_copy(update={"quiet": bool(DELICATE.search(x.text))}) for x in rx.history + items(heard.family_social, "h", relative)] + habits
     nothing = [a for a in heard.allergies if NO_ALLERGY.search(a.to)]  # "I have NKDA allergy": no known drug allergies
@@ -300,6 +350,8 @@ def build(heard: HeardVisit, lines: list[Line], last: Rx | None = None, sex: str
         if (used := src(v)) is not None and (made := vital(v.name, v.value, v.unit, used[:40])):
             rx.vitals.append(made.model_copy(update={"held": held(v)}))
     rx.findings = items(heard.findings, "f")
+    rx.findings += [Item(id=nid("f"), text=t[:1].upper() + t[1:600], lines=used[:40]) for t, used in negative
+                    if NOT_DONE.search(t) and t.lower() not in {f.text.lower() for f in rx.findings}]
     vital_values = {(v.name.lower(), v.value) for v in rx.vitals}
     results = [r for r in heard.results if r.name.strip() and r.value.strip() and (r.name.strip().lower(), r.value.strip()) not in vital_values]
     rx.findings += items(results, "r", lambda x: f"{x.name} {x.value} {x.unit}".strip())

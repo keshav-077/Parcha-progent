@@ -1,13 +1,15 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { post, put, type Me, type Profile } from "./api";
+import type { Ears } from "./ears";
 import Letterhead from "./Letterhead";
+import VoiceLesson from "./VoiceLesson";
 
 const FIELDS: [keyof Profile, string, string][] = [
   ["doctor", "Doctor's name", "Dr. …"], ["degree", "Degree", "MBBS, MD (General Medicine)"], ["reg_no", "Medical council registration number", ""],
   ["clinic", "Clinic or hospital", ""], ["address", "Address", ""], ["phone", "Clinic phone", ""], ["hours", "Timings", "Mon to Sat, 10 am to 2 pm"]];
 
-export default function Clinic({ me, onSaved, onClose, onSwitch }: { me: Me; onSaved: (m: Me) => void; onClose: () => void; onSwitch: () => void }) {
+export default function Clinic({ me, ears, busy, onEars, onSaved, onClose, onSwitch }: { me: Me; ears: Ears; busy: boolean; onEars: () => void; onSaved: (m: Me) => void; onClose: () => void; onSwitch: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const [p, setP] = useState(me.profile);
   const [mode, setMode] = useState<"" | "claim" | "login">("");
@@ -27,6 +29,7 @@ export default function Clinic({ me, onSaved, onClose, onSwitch }: { me: Me; onS
         <label className="tick"><input type="checkbox" checked={p.print_patient_copy} onChange={(e) => setP({ ...p, print_patient_copy: e.target.checked })} /> Print the patient's own-language copy too</label>
         <button className="ink">Save letterhead</button>
       </form>
+      <VoiceLesson ears={ears} busy={busy} onEars={onEars} />
       <section>
         <h2>Use this clinic on another device</h2>
         {me.email ? <p>Signed in as {me.email}. Use the same email and password there.</p> : (
@@ -44,7 +47,7 @@ export default function Clinic({ me, onSaved, onClose, onSwitch }: { me: Me; onS
       </section>
       <section className="privacy">
         <h2>Where the words go</h2>
-        <p>Recordings and conversations are sent to Google's Gemini and, for the second check, to Groq, to be turned into text and a draft. Recordings are stored encrypted here and deleted after 24 hours. Deleting a visit removes everything at once. The patient's name, age and sex go with it, so that another person's report is not mistaken for theirs. While “Hey Scribe” is on and no visit is running, sound is heard only by this computer; just the few seconds after “Hey Scribe” are sent, to be understood, and they are not kept. This trial is for invented patients only: Google does not allow this service to be used in real clinical practice.</p>
+        <p>Recordings and conversations are sent to Google's Gemini and, for the second check, to Groq, to be turned into text and a draft. Recordings are stored encrypted here and deleted after 24 hours. Deleting a visit removes everything at once. The patient's name, age and sex go with it, so that another person's report is not mistaken for theirs. While “Hey Scribe” is on and no visit is running, sound is heard only by this computer; just the few seconds after “Hey Scribe” are sent, to be understood, and they are not kept. If you teach Scribe your voice, the voiceprint stays in this browser and is never sent; the other voices of a visit are compared on this computer only and forgotten with the next patient. This trial is for invented patients only: Google does not allow this service to be used in real clinical practice.</p>
       </section>
     </dialog>
   );

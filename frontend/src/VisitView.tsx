@@ -15,7 +15,7 @@ import WhoIsIt from "./WhoIsIt";
 export interface Handle {
   /** `secret`: somebody asked for privacy. Otherwise the recording is only interrupted. */
   pause: (less?: number, secret?: boolean) => void; finish: (less?: number) => Promise<boolean>; start: () => void; resume: () => void; print: () => void;
-  forget: () => Promise<boolean>; reload: () => Promise<void>;
+  forget: () => Promise<boolean>; reload: () => Promise<void>; save: () => Promise<void>;
   /** From `less` samples ago until `unhush`, the doctor talks to Scribe: that is kept out of the visit. */
   hush: (less: number) => void; unhush: (mine: boolean) => void; spoke: () => void;
 }
@@ -50,6 +50,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   const [printing, setPrinting] = useState(false);
   const [silent, setSilent] = useState(false);
   const [unsure, setUnsure] = useState(false);
+  const [another, setAnother] = useState(false); // "Next patient, please" was said and this visit is not finished
   const [deaf, setDeaf] = useState(0);
   const [byVoice, setByVoice] = useState(false);
   const [secret, markSecret] = useState(() => wasSecret(id));
@@ -67,7 +68,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
   const before = useRef(staged ? 40 : 0);
   const sample = useRef<{ stop: () => void } | null>(null);
   const version = useRef(0);
-  const firstSeen = useRef<number | null>(null);
+  const [warned, setWarned] = useState<{ text: string; checks: string[]; print: boolean } | null>(null); // said once before signing
   const edits = useRef(0); // local changes not yet confirmed by the server
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<{ rx: Rx; ok: string[] } | null>(null);
@@ -157,6 +158,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
         void load().then(onChange);
       },
       unsure: setUnsure,
+      another: setAnother,
       liveOff: () => setLiveOff(true),
       deaf: () => setDeaf((n) => n + 1),
       problem: setError,
@@ -207,6 +209,13 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     const t = window.setTimeout(() => { setByVoice(true); pause(0, true); }, 12000);
     return () => window.clearTimeout(t);
   }, [unsure, pause]);
+  // No answer: stop here. What the next person says must not be recorded for this patient, and they have not agreed to it.
+  useEffect(() => {
+    if (!another) return;
+    chime();
+    const t = window.setTimeout(() => pause(), 12000);
+    return () => window.clearTimeout(t);
+  }, [another, pause]);
   useEffect(() => { // the warning stays for a minute after the last sentence nobody could check
     if (!deaf) return;
     const t = window.setTimeout(() => setDeaf(0), 60000);
@@ -362,6 +371,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
 
   const change = useCallback((next: Rx, ok?: string[]) => {
     edits.current += 1;
+    setWarned(null);
     setRx(next);
     setVisit((v) => (v && ok ? { ...v, ok } : v));
     pending.current = { rx: next, ok: ok ?? pending.current?.ok ?? visit?.ok ?? [] };
@@ -371,7 +381,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
 
   const reload = useCallback(async () => { await flush(); await load(); void onChange(); }, [flush, load, onChange]);
   useImperativeHandle(ref, () => ({
-    pause, finish: (less) => finish(false, less), start: listen, resume: () => void start(), print: () => setPrinting(true), reload, hush, unhush, spoke,
+    pause, finish: (less) => finish(false, less), start: listen, resume: () => void start(), print: () => setPrinting(true), save: flush, reload, hush, unhush, spoke,
     forget: async () => {
       const on = !!recorder.current?.capturing;
       if (on) pause();
@@ -381,14 +391,22 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
     },
   }), [pause, finish, listen, start, reload, hush, unhush, spoke, forgetLast]);
 
+  /** The doctor's word counts. What is wrong is shown once, and "Sign anyway" signs. */
   async function sign(print: boolean) {
     await flush();
-    const ok = await run(() => post<Visit>(`/v1/visits/${id}/sign`, { version: version.current }));
-    if (ok && print) setPrinting(true);
+    const told = warned?.checks ?? [];
+    let signed = false;
+    await run(async () => {
+      try { const v = await post<Visit>(`/v1/visits/${id}/sign`, { version: version.current, told }); signed = true; return v; } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "CHECKS") throw e;
+        setWarned({ text: e.message, checks: [...told, ...e.checks], print });
+      }
+    });
+    if (signed) setWarned(null);
+    if (signed && print) setPrinting(true);
   }
 
   if (!visit) return <p className="quiet pad">{error || "Opening…"}</p>;
-  const hold = visit.checking && !!visit.ready_at && (firstSeen.current ??= Date.now()) + 15000 > Date.now(); // usually a few seconds
   const open = visit.checks.filter((c) => c.level === "must" && (!visit.ok.includes(c.id) || !c.can_confirm));
 
   return (
@@ -404,7 +422,7 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
       {error && <p className="note bad noprint" role="alert">{error}</p>}
 
       {["waiting", "recording", "paused"].includes(visit.state) && (
-        <Talk visit={visit} micOn={micOn} turns={turns} liveOff={liveOff} deaf={deaf > 0} online={online} seconds={seconds} level={level} silent={silent} busy={busy} guarded={guarded} onMicOff={onMicOff} unsure={unsure} byVoice={byVoice}
+        <Talk visit={visit} micOn={micOn} turns={turns} liveOff={liveOff} deaf={deaf > 0} online={online} seconds={seconds} level={level} silent={silent} busy={busy} guarded={guarded} onMicOff={onMicOff} unsure={unsure} another={another} onAnother={(yes) => { if (yes) void finish(true); else recorder.current?.goOn(); }} byVoice={byVoice}
           onAnswer={(yes) => { if (yes) pause(0, true); else recorder.current?.goOn(); }} onForget={forgetLast}
           onAgreed={() => void put(`/v1/patients/${visit.patient.id}`, { ...visit.patient, no_recording: false }).then(load).catch((e) => setError(e.message))}
           onStart={() => void start()} secret={secret} onPause={() => pause(0, true)} onFinish={(n) => void finish(n)}
@@ -443,9 +461,15 @@ export default function VisitView({ ref, id, me, known, onBusy, onChange, onNext
               onSay={async (body) => { await flush(); const v = await post<Visit & { heard: string; changed: number; question: string }>(`/v1/visits/${id}/${body instanceof FormData ? "say-audio" : "say"}`, body); edits.current = 0; take(v); return v; }} />
           </div>
           <footer className="signbar noprint">
-            <span role="status">{open.length ? `${open.length} thing${open.length > 1 ? "s" : ""} need${open.length > 1 ? "" : "s"} you before signing` : visit.checking ? "Second reading is looking for anything missed" : "Ready to sign"}</span>
-            <button disabled={busy || hold || open.length > 0} onClick={() => void sign(false)}>Sign</button>
-            <button className="ink big" disabled={busy || hold || open.length > 0} onClick={() => void sign(true)}>Sign and print</button>
+            {warned ? <>
+              <span role="alert">{warned.text}</span>
+              <button onClick={() => setWarned(null)}>Go back</button>
+              <button className="ink big" disabled={busy} onClick={() => void sign(warned.print)}>{warned.print ? "Sign anyway and print" : "Sign anyway"}</button>
+            </> : <>
+              <span role="status">{open.length ? `${open.length} thing${open.length > 1 ? "s" : ""} to look at` : visit.checking ? "Second reading is looking for anything missed" : "Ready to sign"}</span>
+              <button disabled={busy} onClick={() => void sign(false)}>Sign</button>
+              <button className="ink big" disabled={busy} onClick={() => void sign(true)}>Sign and print</button>
+            </>}
           </footer>
         </>
       )}

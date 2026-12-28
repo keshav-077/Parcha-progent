@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 import httpx
 import websockets
 
-from app.audio import commands
+from app.audio import assistant, commands
 from app.config import get_settings
 
 log = logging.getLogger("parcha.sarvam")
@@ -114,7 +114,7 @@ class Link:
         self.accept()
         self.messages += [{"role": "assistant", "content": None, "tool_calls": [call or {"id": call_id, "type": "function", "function": {"name": name, "arguments": "{}"}}]},
                           {"role": "tool", "tool_call_id": call_id, "content": json.dumps(body, ensure_ascii=False)}]
-        ready = f"{body['read_exactly']} Shall I sign it?" if body.get("read_exactly") else ""
+        ready = f"{body['read_exactly']} {body.get('question') or assistant.TO_SIGN}" if body.get("read_exactly") else ""
         if not ready and body.get("done") and body.get("say") and not body.get("next") and language(self.messages[-3]["content"] or "" if len(self.messages) > 3 else "") == "en-IN":
             ready = str(body["say"])  # already in words: no need to ask the model again
         self._start(self._speak(ready, keep=True) if ready else self._decide(first=False, spare=str(body.get("say") or body.get("why") or "")))
